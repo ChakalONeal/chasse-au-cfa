@@ -1,0 +1,11 @@
+node_modules/
+# Base de données : contient les VRAIS codes des papiers. Ne jamais la commiter.
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

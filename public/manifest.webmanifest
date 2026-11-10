@@ -1,0 +1,13 @@
+{
+  "name": "Chasse au CFA",
+  "short_name": "Chasse au CFA",
+  "description": "La chasse aux papiers du BDA BACCHUS",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#4b1fe0",
+  "theme_color": "#4b1fe0",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

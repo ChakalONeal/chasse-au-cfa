@@ -1,0 +1,122 @@
+import path from 'node:path';
+
+/**
+ * Chasse au CFA — configuration du jeu (source de vérité unique).
+ *
+ * La répartition ci-dessous est celle du BDA BACCHUS : 40 papiers par école,
+ * trois niveaux de difficulté, un classement commun aux deux établissements.
+ */
+
+export const SCHOOLS = Object.freeze([
+  { key: 'montsouris', name: 'CFA Montsouris', short: 'Montsouris' },
+  { key: 'montrouge', name: 'CFA Montrouge', short: 'Montrouge' },
+]);
+
+export const LEVELS = Object.freeze([
+  {
+    key: 'facile',
+    rank: 1,
+    label: 'Facile',
+    place: 'Cachette facile',
+    emoji: '🌱',
+    // [points, quantité par école]
+    prizes: Object.freeze([
+      { points: 10, count: 8 },
+      { points: 20, count: 4 },
+      { points: 55, count: 2 },
+    ]),
+  },
+  {
+    key: 'intermediaire',
+    rank: 2,
+    label: 'Intermédiaire',
+    place: 'Cachette intermédiaire',
+    emoji: '🔥',
+    prizes: Object.freeze([
+      { points: 15, count: 5 },
+      { points: 30, count: 4 },
+      { points: 60, count: 3 },
+    ]),
+  },
+  {
+    key: 'difficile',
+    rank: 3,
+    label: 'Difficile',
+    place: 'Cachette difficile',
+    emoji: '💎',
+    prizes: Object.freeze([
+      { points: 30, count: 7 },
+      { points: 45, count: 5 },
+      { points: 85, count: 2 },
+    ]),
+  },
+]);
+
+const LEVEL_BY_KEY = new Map(LEVELS.map((l) => [l.key, l]));
+const SCHOOL_BY_KEY = new Map(SCHOOLS.map((s) => [s.key, s]));
+
+export const levelInfo = (key) => LEVEL_BY_KEY.get(key);
+export const schoolInfo = (key) => SCHOOL_BY_KEY.get(key);
+
+/** Version « publique » d'un niveau (ce que l'on envoie au navigateur). */
+export function publicLevel(key) {
+  const l = LEVEL_BY_KEY.get(key);
+  return l ? { key: l.key, rank: l.rank, label: l.label, place: l.place, emoji: l.emoji } : null;
+}
+
+export function publicSchool(key) {
+  const s = SCHOOL_BY_KEY.get(key);
+  return s ? { key: s.key, name: s.name, short: s.short } : null;
+}
+
+/** Tous les papiers du jeu : une entrée par papier, pour chaque école. */
+export function paperPlan() {
+  const plan = [];
+  for (const school of SCHOOLS) {
+    for (const level of LEVELS) {
+      for (const prize of level.prizes) {
+        for (let i = 0; i < prize.count; i += 1) {
+          plan.push({ school: school.key, level: level.key, points: prize.points });
+        }
+      }
+    }
+  }
+  return plan;
+}
+
+/** Quantités à imprimer, écoles confondues (niveau × valeur). */
+export function printList(plan = paperPlan()) {
+  const rows = [];
+  for (const level of LEVELS) {
+    for (const prize of level.prizes) {
+      const quantity = plan.filter((p) => p.level === level.key && p.points === prize.points).length;
+      rows.push({ level: level.key, points: prize.points, quantity });
+    }
+  }
+  return rows;
+}
+
+function parseTrustProxy(value) {
+  if (value === undefined || value === '') return 'loopback, linklocal, uniquelocal';
+  if (/^\d+$/.test(value)) return Number(value);
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+}
+
+/** Configuration d'exécution, lue depuis les variables d'environnement. */
+export function loadConfig(env = process.env) {
+  const port = Number(env.PORT ?? 3000);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(`PORT invalide : ${env.PORT}`);
+  }
+  const dataDir = path.resolve(env.DATA_DIR ?? './data');
+  return {
+    port,
+    dataDir,
+    dbFile: path.join(dataDir, 'chasse.db'),
+    adminToken: env.ADMIN_TOKEN?.trim() || null,
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    maxStreamClients: Number(env.MAX_STREAM_CLIENTS ?? 1500),
+  };
+}

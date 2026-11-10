@@ -1,0 +1,27 @@
+{
+  "name": "chasse-au-cfa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chasse au CFA — la chasse aux papiers du BDA BACCHUS (CFA Montsouris & CFA Montrouge)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.js",
+    "load": "node scripts/load-test.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "verify": "npm test && npm run test:e2e && npm run load"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.0"
+  }
+}
