@@ -54,10 +54,23 @@ function mount(node, nextScreen) {
 
 const renderAll = () => screen?.update?.(state);
 
+/** Mon entrée dans un classement. L'identifiant SEUL ne suffit pas : SQLite peut le réattribuer à un nouvel élève
+ *  si mon profil (le dernier créé) a été supprimé, il faut donc que le nom corresponde aussi. */
+const findMe = (snapshot) => snapshot.players.find((p) => p.id === state.me.player.id && p.name === state.me.player.name);
+
+let missingCheckAt = 0;
+/** Si le classement ne me contient plus (profil supprimé par l'admin), on revalide la session au lieu de rester « connecté » à un fantôme. */
+function checkStillRegistered() {
+  if (!state.me || !state.snapshot || findMe(state.snapshot)) return;
+  if (Date.now() - missingCheckAt < 5000) return; // pas de rafale de /api/me si le réseau est instable
+  missingCheckAt = Date.now();
+  refreshMe(); // 401 → écran d'accueil ; autre erreur → on garde l'écran, rien n'est perdu
+}
+
 /** Garde « moi » (points, rang) cohérent avec le dernier classement reçu. */
 function syncMe() {
   if (!state.me || !state.snapshot) return;
-  const mine = state.snapshot.players.find((p) => p.id === state.me.player.id);
+  const mine = findMe(state.snapshot);
   if (!mine) return;
   // Un instantané parti AVANT ma validation peut arriver APRÈS la réponse : on n'affiche pas de recul fugitif.
   if (guard && Date.now() < guard.until && mine.points < guard.points) return;
@@ -88,6 +101,7 @@ const live = startLive({
     if (state.snapshot && snapshot.v <= state.snapshot.v) return;
     state.snapshot = snapshot;
     syncMe();
+    checkStillRegistered();
     announceFeed(snapshot);
     renderAll();
   },
@@ -108,6 +122,7 @@ document.addEventListener('visibilitychange', () => {
 /* ------------------------------------------------------------------ */
 
 function adopt(res) {
+  session.pendingLogout = false; // une (re)connexion réussie remplace le cookie : l'ancienne déconnexion en attente est caduque
   if (res.token) session.token = res.token; // restaure le localStorage si seul le cookie avait survécu
   session.identity = { prenom: res.player.prenom, nom: res.player.nom, classe: res.player.classe };
   state.me = { player: res.player, claims: res.claims };
@@ -132,7 +147,22 @@ async function refreshMe() {
   }
 }
 
+/** Termine une déconnexion restée en attente. Renvoie false si le réseau est toujours coupé. */
+async function flushPendingLogout() {
+  if (!session.pendingLogout) return true;
+  try {
+    await api('/api/logout', { method: 'POST', retries: 1 }); // le cookie encore présent identifie l'appareil à retirer ; le serveur l'efface aussi
+    session.pendingLogout = false;
+    return true;
+  } catch (err) {
+    if (err.network) return false;
+    session.pendingLogout = false; // réponse du serveur (autre qu'une coupure) : il n'y a plus rien à retirer
+    return true;
+  }
+}
+
 async function boot() {
+  if (!(await flushPendingLogout())) return showOffline();
   const hadDevice = Boolean(session.token || session.identity);
   try {
     const res = await api('/api/me', { retries: 2 });
@@ -167,9 +197,12 @@ function onAuth(res, { created = false } = {}) {
 
 async function logout() {
   try {
-    await api('/api/logout', { method: 'POST' });
+    await api('/api/logout', { method: 'POST', retries: 1 });
+    session.pendingLogout = false;
   } catch {
-    /* hors ligne : on oublie quand même l'appareil localement */
+    // Hors ligne : le serveur n'a pas retiré l'appareil et le cookie HttpOnly survit. On le mémorise pour finir le travail
+    // au prochain chargement (voir flushPendingLogout), AVANT de redemander /api/me.
+    session.pendingLogout = true;
   }
   session.forgetDevice();
   state.me = null;

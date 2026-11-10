@@ -102,7 +102,7 @@ Node 22 · Express 5 · SQLite (`better-sqlite3`, mode WAL, écritures durables)
 - **Un code = une seule fois** : la table `claims` a une contrainte `UNIQUE(code_id)` et chaque validation s'exécute dans une transaction `BEGIN IMMEDIATE`. Même avec plusieurs processus qui se disputent le même fichier, un seul gagne (testé).
 - **Idempotence** : rejouer *son propre* code ne rapporte rien de plus, donc un retry réseau est sans risque.
 - **En direct** : Server-Sent Events. Chaque message est un classement **complet** (un message raté ne casse rien), regroupé à 1 message / 0,4 s maximum, avec repli par interrogation toutes les 8 s si le flux tombe.
-- **Anti-devinette** : codes de 8 caractères sur 31 symboles (≈ 8,5 × 10¹¹ possibilités) + frein progressif par élève après 8 erreurs. Pas de limite « par adresse IP » : tout le CFA partage la même.
+- **Anti-devinette** : codes de 8 caractères sur 31 symboles (≈ 8,5 × 10¹¹ possibilités) + frein progressif par élève après 8 erreurs. Pas de compteur « par adresse IP » sur les codes ni sur la reconnexion (tout le CFA partage la même adresse : un élève pourrait bloquer les autres). Seules les **créations de profils** sont plafonnées par adresse (600/min), et uniquement les créations réelles, pas les requêtes invalides ni les doublons.
 - **Sécurité** : CSP stricte (aucun script ni style en ligne), jetons stockés hachés, comparaisons en temps constant, export CSV protégé contre l'injection de formules.
 
 ```
@@ -115,8 +115,8 @@ scripts/  load-test.mjs  screenshots.mjs
 ## Tests
 
 ```bash
-npm test          # règles du jeu, API, concurrence, temps réel, persistance (52 tests, ~3 s)
-npm run test:e2e  # parcours réels dans Chromium (17 tests, ~2 min)
+npm test          # règles du jeu, API, concurrence, temps réel, persistance (57 tests, ~5 s)
+npm run test:e2e  # parcours réels dans Chromium (21 tests, ~3 min)
 npm run load      # 150 joueurs + 150 flux en direct contre le vrai serveur, ~20 s
 npm run verify    # tout ce qui précède
 npm run screenshots -- ./captures   # captures d'écran (données fictives)

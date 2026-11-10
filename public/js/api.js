@@ -8,7 +8,7 @@ import { sleep } from './dom.js';
  * Chaque accès au stockage est protégé : mode privé, quota, stockage bloqué…
  */
 
-const KEYS = { token: 'cfa.token', identity: 'cfa.identity', nonce: 'cfa.nonce' };
+const KEYS = { token: 'cfa.token', identity: 'cfa.identity', nonce: 'cfa.nonce', pendingLogout: 'cfa.pendingLogout' };
 
 function read(key) {
   try {
@@ -59,6 +59,16 @@ export const session = {
   },
   forgetDevice() {
     write(KEYS.token, null);
+  },
+  /**
+   * Déconnexion demandée mais pas encore confirmée par le serveur (réseau coupé). Le cookie HttpOnly ne peut pas
+   * être effacé par JavaScript : sans ce drapeau, il reconnecterait en silence le profil que l'élève vient de quitter.
+   */
+  get pendingLogout() {
+    return read(KEYS.pendingLogout) === '1';
+  },
+  set pendingLogout(value) {
+    write(KEYS.pendingLogout, value ? '1' : null);
   },
 };
 

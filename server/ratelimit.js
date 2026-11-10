@@ -15,6 +15,13 @@ export function createWindowLimiter({ windowMs, max, now = Date.now }) {
   sweep.unref();
 
   return {
+    /** Regarde sans compter : { ok, retryAfterMs }. */
+    peek(key) {
+      const t = now();
+      const b = buckets.get(key);
+      if (!b || b.resetAt <= t || b.count < max) return { ok: true, retryAfterMs: 0 };
+      return { ok: false, retryAfterMs: b.resetAt - t };
+    },
     /** Renvoie { ok, retryAfterMs } et compte l'appel. */
     hit(key) {
       const t = now();

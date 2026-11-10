@@ -204,6 +204,95 @@ describe('parcours élève', () => {
   });
 });
 
+describe('sessions', () => {
+  test('profil supprimé par l’admin pendant que l’élève a la page ouverte : retour à l’accueil, sans rechargement', T, async () => {
+    const app = await startApp();
+    const { page } = await newPage(app);
+    try {
+      await registerViaUi(page, app.base, { prenom: 'Léa', nom: 'Martin', classe: 'BTS1' });
+      await claimAndDismiss(page, app.free((c) => c.points === 85).code);
+      assert.equal(await pointsShown(page), '85');
+
+      const id = app.db.prepare('SELECT id FROM players').get().id;
+      app.game.deletePlayer(id); // l'admin supprime le profil
+      await page.getByText(/ne reconnaît plus cet appareil/).waitFor({ timeout: 10_000 });
+      assert.equal(await page.locator('#f-prenom').isVisible(), true);
+      assert.equal(await page.locator('.points-big').count(), 0, 'plus aucun point fantôme à l’écran');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('un profil supprimé dont l’identifiant est réattribué à un NOUVEL élève n’affiche pas les points du nouveau', T, async () => {
+    const app = await startApp();
+    const { page } = await newPage(app);
+    try {
+      await registerViaUi(page, app.base, { prenom: 'Léa', nom: 'Martin', classe: 'BTS1' });
+      await claimAndDismiss(page, app.free((c) => c.points === 85).code);
+      const id = app.db.prepare('SELECT id FROM players').get().id;
+      app.game.deletePlayer(id);
+      const other = app.game.register({ prenom: 'Omar', nom: 'Said', classe: 'E1' }, 'seed'); // SQLite réattribue le même id
+      assert.equal(other.profile.player.id, id, 'précondition : même identifiant réutilisé');
+      app.game.claim(id, app.free((c) => c.points === 55).code);
+      await page.getByText(/ne reconnaît plus cet appareil/).waitFor({ timeout: 10_000 });
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('déconnexion alors que le réseau est coupé : au retour du réseau, le cookie ne reconnecte PAS le profil quitté', T, async () => {
+    const app = await startApp();
+    const { context, page } = await newPage(app);
+    try {
+      await registerViaUi(page, app.base, { prenom: 'Zoé', nom: 'Bernard', classe: 'CAP1' });
+      await claimAndDismiss(page, app.free((c) => c.points === 30).code);
+      await page.getByRole('button', { name: 'Moi' }).click();
+
+      await context.setOffline(true);
+      page.once('dialog', (d) => d.accept());
+      await page.getByRole('button', { name: 'Changer de profil sur cet appareil' }).click();
+      await page.locator('#f-prenom').waitFor(); // l'écran d'accueil s'affiche tout de suite
+
+      await context.setOffline(false);
+      await page.reload();
+      await page.locator('#f-prenom').waitFor({ timeout: 15_000 });
+      assert.equal(await page.locator('#code').count(), 0, 'surtout pas reconnecté en silence');
+      // et le serveur a bien retiré l'appareil
+      assert.equal(app.db.prepare('SELECT COUNT(*) c FROM devices').get().c, 0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('après une déconnexion hors ligne, se reconnecter ensuite à un profil ne le déconnecte pas au rechargement', T, async () => {
+    const app = await startApp();
+    const { context, page } = await newPage(app);
+    try {
+      const { recoveryCode } = await registerViaUi(page, app.base, { prenom: 'Zoé', nom: 'Bernard', classe: 'CAP1' });
+      await page.getByRole('button', { name: 'Moi' }).click();
+      await context.setOffline(true);
+      page.once('dialog', (d) => d.accept());
+      await page.getByRole('button', { name: 'Changer de profil sur cet appareil' }).click();
+      await page.locator('#f-prenom').waitFor();
+      await context.setOffline(false);
+
+      // l'élève se reconnecte tout de suite (sans recharger) : la déconnexion en attente ne doit pas viser ce nouvel appareil
+      // (après une déconnexion, l'accueil s'ouvre déjà sur « Retrouve ton profil »)
+      await page.locator('#f-recoveryCode').waitFor({ state: 'visible' });
+      await page.locator('#f-prenom').fill('Zoé');
+      await page.locator('#f-nom').fill('Bernard');
+      await page.locator('#f-classe').fill('CAP1');
+      await page.locator('#f-recoveryCode').fill(recoveryCode);
+      await page.getByRole('button', { name: 'Retrouver mon profil' }).click();
+      await page.locator('#code').waitFor();
+      await page.reload();
+      await page.locator('#code').waitFor({ timeout: 15_000 });
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe('codes à usage unique', () => {
   test('un code déjà utilisé par un autre élève est refusé, sans point', T, async () => {
     const app = await startApp();

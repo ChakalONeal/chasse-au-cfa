@@ -52,6 +52,26 @@ const MIGRATIONS = [
   CREATE INDEX claims_player ON claims(player_id);
   CREATE INDEX players_ranking ON players(points DESC, reached_at ASC, id ASC);
   `,
+
+  /* v2 — les identifiants de trouvailles ne sont plus jamais réutilisés.
+     Sans AUTOINCREMENT, libérer la dernière trouvaille puis la revalider redonnait le même id :
+     le fil en direct (qui s'en sert comme curseur) n'affichait pas le changement.
+     `claims` n'est référencée par aucune autre table : on peut la recréer sans effet de bord
+     (ne JAMAIS faire ça pour `players` : foreign_keys=ON supprimerait en cascade appareils et trouvailles). */
+  `
+  CREATE TABLE claims_v2 (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    code_id    INTEGER NOT NULL UNIQUE REFERENCES codes(id),
+    player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    points     INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  INSERT INTO claims_v2 (id, code_id, player_id, points, created_at)
+    SELECT id, code_id, player_id, points, created_at FROM claims;
+  DROP TABLE claims;
+  ALTER TABLE claims_v2 RENAME TO claims;
+  CREATE INDEX claims_player ON claims(player_id);
+  `,
 ];
 
 export function openDb(file) {

@@ -53,13 +53,16 @@ export function createApp({ db, config, now = Date.now, publicDir = DEFAULT_PUBL
   const hub = createHub({ getSnapshot: () => game.getSnapshot(), maxClients: config.maxStreamClients, now });
   const game = createGame(db, { now, onChange: () => hub.publish() });
 
-  // Anti-abus. Jamais « par IP » pour les élèves (Wi-Fi partagé) : par profil / par identité.
+  // Anti-abus. Tout le CFA partage la même adresse IP (Wi-Fi de l'école) : un compteur par IP peut donc être
+  // épuisé par UN élève pour bloquer tous les autres. D'où :
+  //  - validation de code et reconnexion : compteurs par profil / par identité, jamais par IP ;
+  //  - inscription : le plafond par IP ne compte que les profils RÉELLEMENT créés (anti-spam du classement),
+  //    pas les requêtes invalides ni les doublons, qui ne coûtent rien et ne doivent pas bloquer l'école.
   const registerFlood = createWindowLimiter({ windowMs: 60_000, max: 600, now });
-  const reconnectFlood = createWindowLimiter({ windowMs: 60_000, max: 300, now });
   const claimFlood = createWindowLimiter({ windowMs: 60_000, max: 60, now });
   const claimGate = createFailureGate({ free: 8, baseMs: 5_000, maxMs: 60_000, now });
   const reconnectGate = createFailureGate({ free: 5, baseMs: 30_000, maxMs: 10 * 60_000, resetMs: 30 * 60_000, now });
-  const limiters = [registerFlood, reconnectFlood, claimFlood, claimGate, reconnectGate];
+  const limiters = [registerFlood, claimFlood, claimGate, reconnectGate];
 
   const app = express();
   app.disable('x-powered-by');
@@ -116,14 +119,17 @@ export function createApp({ db, config, now = Date.now, publicDir = DEFAULT_PUBL
   /* ----- API élèves ----- */
 
   app.post('/api/register', (req, res) => {
-    if (!registerFlood.hit(req.ip).ok) return tooMany(res, 60_000, 'Trop de demandes, réessaie dans une minute.');
-    const out = game.register(req.body, req.get('user-agent'), req.body?.nonce);
+    // Le plafond ne bloque que si l'adresse a déjà CRÉÉ 600 profils dans la minute ; seule une création réussie le fait avancer.
+    const budget = registerFlood.peek(req.ip);
+    if (!budget.ok) return tooMany(res, budget.retryAfterMs, 'Beaucoup d’inscriptions en même temps ! Réessaie dans une minute.');
+    const out = game.register(req.body, req.get('user-agent'), req.body?.nonce); // 400 / 409 : rien n'est compté
+    if (!out.replay) registerFlood.hit(req.ip);
     setDeviceCookie(req, res, out.token);
     res.status(201).json({ token: out.token, ...out.profile, snapshot: game.getSnapshot().snapshot });
   });
 
   app.post('/api/reconnect', (req, res) => {
-    if (!reconnectFlood.hit(req.ip).ok) return tooMany(res, 60_000, 'Trop de demandes, réessaie dans une minute.');
+    // Pas de plafond par IP ici (voir plus haut) : le frein par identité ci-dessous borne déjà les essais de code de secours.
     const { key } = parseIdentity(req.body);
     const gate = reconnectGate.check(key);
     if (!gate.ok) return tooMany(res, gate.retryAfterMs, 'Trop d’essais. Patiente un instant avant de réessayer.');

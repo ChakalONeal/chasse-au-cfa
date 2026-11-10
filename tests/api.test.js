@@ -102,6 +102,50 @@ test('API : /me renvoie le jeton (restaure un localStorage vidé quand le cookie
   }
 });
 
+test('API : des requêtes invalides ou en doublon ne consomment PAS le plafond d’inscription partagé (Wi-Fi de l’école)', async () => {
+  const s = await startServer();
+  try {
+    const existing = await s.newPlayer({ prenom: 'Zoé', nom: 'Bernard', classe: 'CAP1' });
+    const junk = [];
+    for (let i = 0; i < 700; i += 1) {
+      junk.push(s.call('POST', '/api/register', { body: i % 2 ? { prenom: '', nom: '', classe: '' } : { prenom: 'Zoé', nom: 'Bernard', classe: 'CAP1' } }));
+    }
+    const results = await Promise.all(junk);
+    assert.ok(results.every((r) => [400, 409].includes(r.status)), 'invalides → 400, doublons → 409, jamais 429');
+    const legit = await s.call('POST', '/api/register', { body: { prenom: 'Inès', nom: 'Roux', classe: 'BTS2' } });
+    assert.equal(legit.status, 201, 'une vraie inscription passe toujours');
+    assert.ok(existing.token);
+  } finally {
+    await s.close();
+  }
+});
+
+test('API : mauvais codes de secours en masse ne bloquent pas la reconnexion d’un AUTRE élève', async () => {
+  const s = await startServer();
+  try {
+    const victim = await s.newPlayer({ prenom: 'Léa', nom: 'Martin', classe: 'BTS1' });
+    for (let i = 0; i < 400; i += 1) {
+      await s.call('POST', '/api/reconnect', { body: { prenom: `Autre${'abcdefghij'[i % 10]}`, nom: `Eleve${'abcdefghij'[Math.floor(i / 10) % 10]}`, classe: `X${i % 40}`, recoveryCode: 'LION-0000' } });
+    }
+    const ok = await s.call('POST', '/api/reconnect', { body: { prenom: 'Léa', nom: 'Martin', classe: 'BTS1', recoveryCode: victim.recoveryCode } });
+    assert.equal(ok.status, 200);
+  } finally {
+    await s.close();
+  }
+});
+
+test('API : le plafond de CRÉATIONS de profils par adresse reste actif (anti-spam du classement)', async () => {
+  const s = await startServer();
+  try {
+    for (let i = 0; i < 600; i += 1) await s.newPlayer();
+    const blocked = await s.call('POST', '/api/register', { body: { prenom: 'Trop', nom: 'Tard', classe: 'Z1' } });
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get('retry-after')) >= 1);
+  } finally {
+    await s.close();
+  }
+});
+
 test('API : déconnexion retire l’appareil et le cookie', async () => {
   const s = await startServer();
   try {

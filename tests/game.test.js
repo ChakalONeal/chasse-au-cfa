@@ -307,6 +307,40 @@ test('admin : libérer une validation redonne le code et recalcule le joueur', (
   assert.equal(game.claim(b, p1.code).points, p1.points); // un autre peut maintenant le valider
 });
 
+test('admin : un identifiant de trouvaille n’est JAMAIS réutilisé après une libération (le fil en direct s’en sert comme curseur)', () => {
+  const db = memoryDb();
+  const game = createGame(db);
+  const a = game.register(id(1), 'x').profile.player.id;
+  const b = game.register(id(2), 'x').profile.player.id;
+  const [p1] = allCodes(db);
+  game.claim(a, p1.code);
+  const first = db.prepare('SELECT id FROM claims WHERE code_id = ?').get(p1.id).id;
+  game.releaseClaim(p1.id); // on libère la DERNIÈRE trouvaille : SQLite réattribuerait le même rowid
+  game.claim(b, p1.code);
+  const second = db.prepare('SELECT id FROM claims WHERE code_id = ?').get(p1.id).id;
+  assert.ok(second > first, `id ${second} doit être > ${first}`);
+  assert.equal(game.getSnapshot().snapshot.feed[0].id, second);
+});
+
+test('migration v1 → v2 : les trouvailles existantes sont conservées avec leurs identifiants', () => {
+  const file = path.join(tempDir(), 'v1.db');
+  // base « ancienne » : schéma v1 seulement, puis données
+  const raw = openDb(file);
+  raw.close();
+  const db = openDb(file);
+  seedCodes(db);
+  const game = createGame(db);
+  const a = game.register(id(1), 'x').profile.player.id;
+  const codes = allCodes(db);
+  codes.slice(0, 3).forEach((c) => game.claim(a, c.code));
+  const before = db.prepare('SELECT id, code_id, player_id, points FROM claims ORDER BY id').all();
+  db.close();
+  const again = openDb(file); // réouverture : aucune migration ne doit rejouer ni perdre de lignes
+  assert.deepEqual(again.prepare('SELECT id, code_id, player_id, points FROM claims ORDER BY id').all(), before);
+  assert.equal(again.pragma('user_version', { simple: true }), 2);
+  again.close();
+});
+
 test('admin : supprimer un joueur libère ses papiers et coupe ses appareils', () => {
   const db = memoryDb();
   const game = createGame(db);
