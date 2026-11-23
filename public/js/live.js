@@ -1,22 +1,25 @@
 /*
  * Classement en direct.
- *  - Flux SSE (/api/stream) : un instantané COMPLET à chaque changement.
- *  - Si le flux tombe : EventSource se reconnecte seul ; en attendant on interroge
- *    /api/leaderboard toutes les 8 s, pour que l'écran reste vivant.
+ *  - Mode « stream » (par défaut) : flux SSE (/api/stream), un instantané COMPLET à chaque changement ;
+ *    si le flux tombe, EventSource se reconnecte seul et on relit /api/leaderboard toutes les 8 s en attendant.
+ *  - Mode « poll » (annoncé par le serveur via l'en-tête X-Live-Mode) : pas de flux, on relit le classement
+ *    toutes les 4 s. Utilisé derrière un tunnel qui ne supporte pas le SSE.
  *  - Au retour sur l'onglet / retour du réseau : re-synchronisation immédiate.
- *  - Les instantanés portent une version `v` croissante : un message en retard
- *    (ex. réponse de polling arrivée après un message du flux) est ignoré.
+ *  - Les instantanés portent une version `v` croissante : un message en retard est ignoré.
  */
 
-const POLL_MS = 8000;
+const FALLBACK_POLL_MS = 8000;
+const POLL_MODE_MS = 4000;
 
 export function startLive({ onSnapshot, onStatus }) {
   let source = null;
   let pollTimer = null;
+  let pollEvery = 0;
   let reconnectTimer = null;
   let lastVersion = 0;
   let status = '';
   let stopped = false;
+  let pollMode = false;
 
   const setStatus = (next) => {
     if (next !== status) {
@@ -31,29 +34,43 @@ export function startLive({ onSnapshot, onStatus }) {
     onSnapshot(snapshot);
   }
 
+  function enterPollMode() {
+    if (pollMode) return;
+    pollMode = true;
+    clearTimeout(reconnectTimer);
+    source?.close();
+    source = null;
+    startPolling(POLL_MODE_MS);
+  }
+
   async function poll() {
     try {
       const res = await fetch('/api/leaderboard', { cache: 'no-store' });
-      if (res.ok) {
-        accept(await res.json());
-        if (!source || source.readyState !== EventSource.OPEN) setStatus('retry');
-      }
+      if (!res.ok) throw new Error(String(res.status));
+      if (res.headers.get('X-Live-Mode') === 'poll') enterPollMode();
+      accept(await res.json());
+      if (pollMode) setStatus('live');
+      else if (!source || source.readyState !== EventSource.OPEN) setStatus('retry');
     } catch {
       setStatus(navigator.onLine === false ? 'offline' : 'retry');
     }
   }
 
-  function startPolling() {
-    if (pollTimer) return;
-    pollTimer = setInterval(poll, POLL_MS);
+  function startPolling(every = FALLBACK_POLL_MS) {
+    if (pollTimer && pollEvery === every) return;
+    clearInterval(pollTimer);
+    pollEvery = every;
+    pollTimer = setInterval(poll, every);
   }
   function stopPolling() {
+    if (pollMode) return; // en mode « poll », l'interrogation EST le direct
     clearInterval(pollTimer);
     pollTimer = null;
   }
 
   function connect() {
-    if (stopped || typeof EventSource === 'undefined') {
+    if (stopped || pollMode) return;
+    if (typeof EventSource === 'undefined') {
       startPolling();
       return;
     }
@@ -74,6 +91,7 @@ export function startLive({ onSnapshot, onStatus }) {
       stopPolling();
     };
     source.onerror = () => {
+      if (pollMode) return;
       setStatus(navigator.onLine === false ? 'offline' : 'retry');
       startPolling();
       // EventSource réessaie seul, sauf si le serveur a refusé la connexion (état CLOSED) : on relance nous-mêmes.
@@ -87,15 +105,15 @@ export function startLive({ onSnapshot, onStatus }) {
   const resync = () => {
     if (document.visibilityState === 'hidden') return;
     poll();
-    if (!source || source.readyState === EventSource.CLOSED) connect();
+    if (!pollMode && (!source || source.readyState === EventSource.CLOSED)) connect();
   };
   document.addEventListener('visibilitychange', resync);
   window.addEventListener('online', resync);
   window.addEventListener('offline', () => setStatus('offline'));
   window.addEventListener('pageshow', (event) => event.persisted && resync()); // retour depuis le cache avant/arrière
 
+  poll(); // apprend le mode du serveur dès la première réponse
   connect();
-  poll();
 
   return {
     /** Force une relecture (après une action de l'utilisateur, par exemple). */
@@ -103,7 +121,7 @@ export function startLive({ onSnapshot, onStatus }) {
     stop() {
       stopped = true;
       source?.close();
-      stopPolling();
+      clearInterval(pollTimer);
       clearTimeout(reconnectTimer);
       document.removeEventListener('visibilitychange', resync);
       window.removeEventListener('online', resync);

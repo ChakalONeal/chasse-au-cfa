@@ -47,7 +47,7 @@ if (!config.adminToken) {
 }
 
 const { app, hub, close } = createApp({ db, config, log });
-const server = app.listen(config.port, '0.0.0.0', () => {
+const server = app.listen(config.port, config.host, () => {
   log('info', { msg: 'Chasse au CFA en ligne', port: server.address().port });
 });
 server.keepAliveTimeout = 65_000; // > timeout des proxys classiques (60 s)

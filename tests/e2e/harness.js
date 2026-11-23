@@ -10,9 +10,9 @@ import { tempDir } from '../helpers.js';
 const PUBLIC_DIR = path.join(import.meta.dirname, '..', '..', 'public');
 
 /** Application complète sur un port libre, base temporaire, jeton admin connu. */
-export async function startApp({ adminToken = 'admin-e2e', file, port = 0 } = {}) {
+export async function startApp({ adminToken = 'admin-e2e', file, port = 0, liveMode } = {}) {
   const dataDir = file ? path.dirname(file) : tempDir('cfa-e2e-');
-  const config = { ...loadConfig({ DATA_DIR: dataDir, PORT: '0', ADMIN_TOKEN: adminToken }), trustProxy: false };
+  const config = { ...loadConfig({ DATA_DIR: dataDir, PORT: '0', ADMIN_TOKEN: adminToken, LIVE_MODE: liveMode }), trustProxy: false };
   const db = openDb(file ?? path.join(dataDir, 'e2e.db'));
   seedCodes(db);
   const built = createApp({ db, config, publicDir: PUBLIC_DIR });

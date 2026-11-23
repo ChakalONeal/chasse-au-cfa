@@ -424,6 +424,28 @@ test('temps réel : un client trop lent est déconnecté sans gêner les autres'
   hub.close();
 });
 
+test('LIVE_MODE=poll : pas de flux (204), le classement annonce le mode « poll »', async () => {
+  const s = await startServer({ env: { LIVE_MODE: 'poll' } });
+  try {
+    const stream = await fetch(`${s.base}/api/stream`);
+    assert.equal(stream.status, 204);
+    assert.equal(s.hub.size, 0);
+    const lb = await s.call('GET', '/api/leaderboard');
+    assert.equal(lb.headers.get('x-live-mode'), 'poll');
+  } finally {
+    await s.close();
+  }
+});
+
+test('mode par défaut : le classement annonce « stream »', async () => {
+  const s = await startServer();
+  try {
+    assert.equal((await s.call('GET', '/api/leaderboard')).headers.get('x-live-mode'), 'stream');
+  } finally {
+    await s.close();
+  }
+});
+
 test('classement public accessible sans compte', async () => {
   const s = await startServer();
   try {

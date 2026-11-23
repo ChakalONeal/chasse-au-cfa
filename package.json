@@ -14,12 +14,16 @@
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.js",
     "load": "node scripts/load-test.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "verify": "npm test && npm run test:e2e && npm run load"
+    "verify": "npm test && npm run test:e2e && npm run load",
+    "go": "node scripts/go.mjs",
+    "go:test": "node scripts/go.mjs --test",
+    "papiers": "node scripts/generate-papers.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {
     "better-sqlite3": "^13.0.3",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "playwright-core": "^1.65.0"

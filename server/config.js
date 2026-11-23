@@ -115,9 +115,13 @@ export function loadConfig(env = process.env) {
     port,
     dataDir,
     dbFile: path.join(dataDir, 'chasse.db'),
+    host: env.HOST?.trim() || '0.0.0.0', // 127.0.0.1 = joignable seulement depuis ce PC (derrière un tunnel)
     adminToken: env.ADMIN_TOKEN?.trim() || null,
     papersSeed: env.PAPERS_SEED?.trim() || null, // codes des tickets imprimés à l'avance (voir scripts/generate-papers.mjs)
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     maxStreamClients: Number(env.MAX_STREAM_CLIENTS ?? 1500),
+    // « poll » : pas de flux continu (SSE), les navigateurs relisent le classement toutes les quelques secondes.
+    // Nécessaire derrière un tunnel qui ne supporte pas le SSE (tunnel gratuit Cloudflare).
+    liveMode: env.LIVE_MODE === 'poll' ? 'poll' : 'stream',
   };
 }

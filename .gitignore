@@ -9,6 +9,8 @@ liste-maitre.csv
 
 # Base de données : contient les VRAIS codes des papiers. Ne jamais la commiter.
 data/
+data-test/
+tools/
 *.db
 *.db-wal
 *.db-shm

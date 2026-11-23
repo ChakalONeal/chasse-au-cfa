@@ -23,7 +23,21 @@ Des papiers portant un **code** et des **points** sont cachés dans les deux éc
 À imprimer (deux écoles) : **Facile** 10→16, 20→8, 55→4 · **Intermédiaire** 15→10, 30→8, 60→6 · **Difficile** 30→14, 45→10, 85→4 · total **80**.
 Le niveau est enregistré avec chaque code (les points seuls ne suffisent pas : 30 pts existe en Intermédiaire *et* en Difficile).
 
-## Démarrer en local
+## Lancer la chasse sur son PC (gratuit, sans hébergeur)
+
+1. **Une fois** : installez [Node.js](https://nodejs.org) (version LTS), téléchargez ce projet (bouton *Code → Download ZIP* sur GitHub) et dézippez-le.
+2. Copiez **`papiers-seed.txt`** (la liste des codes imprimés, voir « Générer les tickets à l'avance ») dans le dossier du projet.
+3. **GO** : double-cliquez sur **`LANCER-LA-CHASSE`** (`.bat` sous Windows, `.command` sur Mac ; sur Mac, la première fois : clic droit → *Ouvrir*).
+
+Le lanceur fait tout : installation au premier lancement, serveur avec les codes des tickets (vérification de l'empreinte), tunnel public gratuit Cloudflare (sans compte), **adresse + QR code** pour les élèves, **affiche à imprimer**, ouverture de l'espace organisateur, PC empêché de se mettre en veille, sauvegarde des résultats toutes les 5 minutes et à l'arrêt (`data/sauvegardes/`). **Ctrl+C** arrête proprement ; relancer reprend là où on en était.
+
+**`TESTER-LA-CHASSE`** fait la même chose avec des codes au hasard et des données séparées (`data-test/`) : pour essayer sans abîmer les vrais tickets.
+
+Limites du tunnel gratuit (documentation Cloudflare « Quick Tunnels ») : pas de flux SSE (l'appli passe automatiquement en mise à jour toutes les 4 s), 200 requêtes simultanées au maximum, aucune garantie de disponibilité, et **une nouvelle adresse à chaque relance du lanceur** : les élèves devront alors rouvrir le nouveau lien et retrouver leur profil avec leur code de secours (leurs points sont intacts). Le PC doit rester allumé, branché et connecté pendant toute la chasse.
+
+Option : `--sans-tunnel` (réseau local seulement), `--port`, `--data`, `--seed`.
+
+## Démarrer en local (développement)
 
 Prérequis : Node.js 22 ou plus.
 
@@ -47,6 +61,8 @@ Ils ne sont **jamais régénérés** ensuite : les papiers imprimés restent val
 | `PORT` | `3000` | Port d'écoute. |
 | `TRUST_PROXY` | réseaux privés | Quels proxys croire pour `X-Forwarded-*` (`1`, `true`, `false`, ou une liste d'adresses). Le défaut convient aux hébergeurs (Render, Railway, Fly…). |
 | `PAPERS_SEED` | *(aucune)* | Les codes des tickets **imprimés à l'avance** (voir « Générer les tickets à l'avance »). Sans elle, les 80 codes sont tirés au hasard au premier démarrage. |
+| `LIVE_MODE` | `stream` | `poll` : pas de flux continu, les navigateurs relisent le classement toutes les 4 s (derrière un tunnel sans SSE). |
+| `HOST` | `0.0.0.0` | Adresse d'écoute (`127.0.0.1` : seulement ce PC, derrière un tunnel). |
 | `MAX_STREAM_CLIENTS` | `1500` | Plafond de connexions « classement en direct ». |
 
 ## Déployer
@@ -144,8 +160,8 @@ scripts/  load-test.mjs  screenshots.mjs
 ## Tests
 
 ```bash
-npm test          # règles du jeu, API, concurrence, temps réel, persistance (77 tests, ~8 s)
-npm run test:e2e  # parcours réels dans Chromium (21 tests, ~3 min)
+npm test          # règles du jeu, API, concurrence, temps réel, persistance (79 tests, ~8 s)
+npm run test:e2e  # parcours réels dans Chromium (22 tests, ~3 min)
 npm run load      # 150 joueurs + 150 flux en direct contre le vrai serveur, ~20 s
 npm run verify    # tout ce qui précède
 npm run screenshots -- ./captures   # captures d'écran (données fictives)

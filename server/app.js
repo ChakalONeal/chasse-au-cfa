@@ -175,11 +175,15 @@ export function createApp({ db, config, now = Date.now, publicDir = DEFAULT_PUBL
     }
   });
 
+  const liveMode = config.liveMode ?? 'stream';
+
   app.get('/api/leaderboard', (req, res) => {
+    res.set('X-Live-Mode', liveMode); // le navigateur sait s'il doit écouter le flux ou relire régulièrement
     res.type('json').send(game.getSnapshot().json);
   });
 
   app.get('/api/stream', (req, res) => {
+    if (liveMode === 'poll') return res.status(204).end(); // 204 : EventSource s'arrête sans réessayer
     hub.addClient(req, res);
   });
 

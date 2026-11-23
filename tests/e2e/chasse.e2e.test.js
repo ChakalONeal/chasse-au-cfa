@@ -390,6 +390,31 @@ describe('classement en direct', () => {
     }
   });
 
+  test('mode « poll » (tunnel sans flux continu) : le classement bouge quand même sans recharger, pastille « En direct »', T, async () => {
+    const app = await startApp({ liveMode: 'poll' });
+    const a = await newPage(app);
+    const b = await newPage(app, DESKTOP);
+    try {
+      await registerViaUi(b.page, app.base, { prenom: 'Bob', nom: 'Martin', classe: 'B1' });
+      await b.page.locator('.live[data-state="live"]').first().waitFor({ timeout: 10_000 });
+      await b.page.evaluate(() => {
+        window.__noReload = 'ok';
+      });
+      await registerViaUi(a.page, app.base, { prenom: 'Alice', nom: 'Durand', classe: 'A1' });
+      await claimAndDismiss(a.page, app.free((c) => c.points === 85).code);
+      await b.page.waitForFunction(
+        () => [...document.querySelectorAll('.board-row')].some((r) => r.textContent.includes('Alice') && r.textContent.includes('85')),
+        null,
+        { timeout: 10_000 },
+      );
+      assert.equal(await b.page.evaluate(() => window.__noReload), 'ok');
+      assert.equal(await b.page.locator('.live[data-state="live"]').count() > 0, true);
+      assert.equal(app.hub.size, 0, 'aucun flux continu ouvert');
+    } finally {
+      await app.close();
+    }
+  });
+
   test('coupure réseau puis retour : l’écran se resynchronise tout seul', T, async () => {
     const app = await startApp();
     const a = await newPage(app);

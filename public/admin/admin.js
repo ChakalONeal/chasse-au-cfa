@@ -380,6 +380,12 @@ function showApp() {
 }
 
 (async function start() {
+  // Le lanceur local ouvre /admin/#token=… : on mémorise le jeton puis on l'efface de la barre d'adresse.
+  const fromHash = new URLSearchParams(location.hash.slice(1)).get('token');
+  if (fromHash) {
+    store.set(fromHash);
+    history.replaceState(null, '', location.pathname);
+  }
   if (!store.get()) return showLogin();
   try {
     await refresh();
