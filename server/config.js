@@ -116,6 +116,7 @@ export function loadConfig(env = process.env) {
     dataDir,
     dbFile: path.join(dataDir, 'chasse.db'),
     adminToken: env.ADMIN_TOKEN?.trim() || null,
+    papersSeed: env.PAPERS_SEED?.trim() || null, // codes des tickets imprimés à l'avance (voir scripts/generate-papers.mjs)
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     maxStreamClients: Number(env.MAX_STREAM_CLIENTS ?? 1500),
   };

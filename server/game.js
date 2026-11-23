@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { publicLevel, publicSchool } from './config.js';
 import { CODE_LENGTH, formatCode, isWellFormed, normalizeCode } from './codes.js';
+import { fingerprint, readPapers } from './papers.js';
 
 export class GameError extends Error {
   constructor(code, status, message, extra = {}) {
@@ -386,6 +387,7 @@ export function createGame(db, { now = Date.now, onChange = () => {} } = {}) {
       totals: snap.totals,
       schools: q.bySchool.all().map((s) => ({ ...publicSchool(s.school), ...s })),
       devices: q.deviceTotals.get().c,
+      fingerprint: fingerprint(readPapers(db)),
     };
   }
 

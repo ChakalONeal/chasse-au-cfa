@@ -98,13 +98,14 @@ const time = (ms) => (ms ? ago(ms) : '—');
 /* ---------------- onglets ---------------- */
 
 function overviewTab() {
-  const { totals, schools, printList, levels, devices } = state.overview;
+  const { totals, schools, printList, levels, devices, fingerprint } = state.overview;
   const tile = (value, label) => h('div', { class: 'tile' }, h('b', { class: 'num' }, value), h('span', {}, label));
   const levelLabel = new Map(levels.map((l) => [l.key, l]));
   return h(
     'div',
     {},
     h('div', { class: 'tiles' }, tile(fmt(totals.players), 'joueurs inscrits'), tile(fmt(devices), 'appareils enregistrés'), tile(`${totals.found} / ${totals.papers}`, 'papiers trouvés'), tile(`${fmt(totals.points)} / ${fmt(totals.pointsTotal)}`, 'points distribués')),
+    h('p', { class: 'note fingerprint' }, 'Empreinte des papiers : ', h('code', {}, fingerprint), ' — elle doit être identique à celle imprimée sur la feuille des tickets. Si elle est différente, les tickets imprimés ne correspondent pas aux codes du site.'),
     h(
       'section',
       { class: 'panel' },
@@ -277,6 +278,7 @@ function printTab() {
       'div',
       { class: 'sheet-block' },
       h('h3', { class: 'no-print' }, `${school.name} — ${sorted.length} papiers · ${sorted.reduce((a, p) => a + p.points, 0)} pts`),
+      h('div', { class: 'sheet-meta' }, `Chasse au CFA · ${school.name} · ${sorted.length} papiers · empreinte ${state.overview.fingerprint}`),
       h(
         'div',
         { class: 'sheet' },

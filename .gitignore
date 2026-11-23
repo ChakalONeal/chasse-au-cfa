@@ -1,4 +1,12 @@
 node_modules/
+# Tickets générés à l'avance (scripts/generate-papers.mjs) : contiennent les VRAIS codes. Ne jamais les commiter.
+/papiers/
+papiers-*/
+papiers-seed.txt
+tickets-*.pdf
+tickets-*.html
+liste-maitre.csv
+
 # Base de données : contient les VRAIS codes des papiers. Ne jamais la commiter.
 data/
 *.db

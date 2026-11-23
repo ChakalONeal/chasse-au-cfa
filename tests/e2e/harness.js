@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { createApp } from '../../server/app.js';
-import { seedCodes } from '../../server/codes.js';
+import { seedCodes } from '../../server/papers.js';
 import { loadConfig } from '../../server/config.js';
 import { openDb } from '../../server/db.js';
 import { tempDir } from '../helpers.js';

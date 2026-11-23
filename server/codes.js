@@ -1,5 +1,4 @@
 import { randomInt } from 'node:crypto';
-import { paperPlan } from './config.js';
 
 /**
  * Alphabet sans caractères ambigus : ni 0/O, ni 1/I/L. 31 symboles.
@@ -29,27 +28,4 @@ export function isWellFormed(code) {
   if (code.length !== CODE_LENGTH) return false;
   for (const ch of code) if (!CODE_ALPHABET.includes(ch)) return false;
   return true;
-}
-
-/**
- * Crée les 80 papiers du jeu si (et seulement si) la table est vide.
- * On ne régénère JAMAIS : des papiers imprimés dépendent de ces codes.
- */
-export function seedCodes(db, { plan = paperPlan(), rand = randomInt } = {}) {
-  const existing = db.prepare('SELECT COUNT(*) AS c FROM codes').get().c;
-  if (existing > 0) return { seeded: false, count: existing };
-
-  const insert = db.prepare('INSERT INTO codes (code, school, level, points) VALUES (?, ?, ?, ?)');
-  const seedAll = db.transaction(() => {
-    const used = new Set();
-    for (const paper of plan) {
-      let code;
-      do code = generateCode(rand);
-      while (used.has(code));
-      used.add(code);
-      insert.run(code, paper.school, paper.level, paper.points);
-    }
-  });
-  seedAll.immediate();
-  return { seeded: true, count: plan.length };
 }

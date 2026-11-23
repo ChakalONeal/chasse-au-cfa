@@ -1,17 +1,45 @@
 import { createApp } from './app.js';
-import { seedCodes } from './codes.js';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
+import { PapersError, fingerprint, parseSeed, readPapers, seedCodes } from './papers.js';
 
 const log = (level, data) => console.log(JSON.stringify({ t: new Date().toISOString(), level, ...data }));
 
 const config = loadConfig();
-const db = openDb(config.dbFile);
 
-const seeded = seedCodes(db);
+/** Arrêt net avec un message clair : mieux vaut ne pas démarrer que d'ouvrir la chasse avec de faux tickets. */
+function fail(msg, extra = {}) {
+  log('error', { msg, ...extra });
+  process.exit(1);
+}
+
+// Tickets imprimés à l'avance : leur liste est vérifiée AVANT d'ouvrir la base.
+let imposed = null;
+if (config.papersSeed) {
+  try {
+    imposed = parseSeed(config.papersSeed);
+  } catch (err) {
+    if (err instanceof PapersError) fail(`PAPERS_SEED invalide : ${err.message}`);
+    throw err;
+  }
+}
+
+const db = openDb(config.dbFile);
+const seeded = seedCodes(db, { papers: imposed });
+const stored = fingerprint(readPapers(db));
+
+if (imposed && fingerprint(imposed) !== stored) {
+  fail(
+    `Les papiers déjà enregistrés dans la base (empreinte ${stored}) ne sont PAS ceux de PAPERS_SEED (empreinte ${fingerprint(imposed)}) : ` +
+      'les tickets imprimés ne fonctionneraient pas. Videz le dossier de données (DATA_DIR) avant l\'ouverture de la chasse, puis redémarrez.',
+    { stored, expected: fingerprint(imposed), db: config.dbFile },
+  );
+}
+
 log('info', {
-  msg: seeded.seeded ? 'papiers créés' : 'papiers déjà présents',
+  msg: seeded.seeded ? (imposed ? 'papiers chargés depuis PAPERS_SEED' : 'papiers créés au hasard') : 'papiers déjà présents',
   papers: seeded.count,
+  empreinte: stored,
   db: config.dbFile,
 });
 if (!config.adminToken) {

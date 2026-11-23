@@ -296,3 +296,18 @@ body.admin {
 .admin .loading {
   padding: 24px;
 }
+
+/* ligne de contrôle imprimée au-dessus de chaque série de tickets (hors zone de découpe) */
+.sheet-meta {
+  margin: 0 0 1.5mm;
+  font-size: 7pt;
+  color: #555;
+}
+.admin .fingerprint code {
+  padding: 1px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 1.05em;
+}

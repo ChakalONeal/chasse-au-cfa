@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Worker } from 'node:worker_threads';
-import { seedCodes } from '../server/codes.js';
+import { seedCodes } from '../server/papers.js';
 import { openDb } from '../server/db.js';
 import { GameError, createGame, parseIdentity } from '../server/game.js';
 import { allCodes, makeClock, memoryDb, tempDir } from './helpers.js';

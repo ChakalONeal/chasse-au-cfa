@@ -46,6 +46,7 @@ Ils ne sont **jamais régénérés** ensuite : les papiers imprimés restent val
 | `DATA_DIR` | `./data` | Dossier de la base SQLite. **À monter sur un disque persistant.** |
 | `PORT` | `3000` | Port d'écoute. |
 | `TRUST_PROXY` | réseaux privés | Quels proxys croire pour `X-Forwarded-*` (`1`, `true`, `false`, ou une liste d'adresses). Le défaut convient aux hébergeurs (Render, Railway, Fly…). |
+| `PAPERS_SEED` | *(aucune)* | Les codes des tickets **imprimés à l'avance** (voir « Générer les tickets à l'avance »). Sans elle, les 80 codes sont tirés au hasard au premier démarrage. |
 | `MAX_STREAM_CLIENTS` | `1500` | Plafond de connexions « classement en direct ». |
 
 ## Déployer
@@ -73,6 +74,34 @@ docker run -p 3000:3000 -v chasse-data:/data -e ADMIN_TOKEN=un-secret-long chass
 3. La légende *école · niveau* sous chaque papier t'aide à les placer au bon endroit ; décoche-la pour la masquer.
 
 Ces codes sont les vrais : ne partage pas la page admin.
+
+## Générer les tickets à l'avance
+
+Pour imprimer et préparer les tickets **avant** que le site soit en ligne :
+
+```bash
+node scripts/generate-papers.mjs --out ./papiers --url adresse-du-site.fr   # --url est facultatif
+```
+
+Le dossier `papiers/` contient :
+
+| Fichier | Rôle |
+| --- | --- |
+| `tickets-avec-legende.pdf` | 80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chacun : pratique pour trier et cacher. |
+| `tickets-sans-legende.pdf` | Les mêmes sans la légende : les élèves ne voient pas le niveau sur le papier. |
+| `liste-maitre.csv` | Les 80 papiers (code, école, niveau, points) + une colonne `emplacement` à remplir. |
+| `papiers-seed.txt` | **Une ligne** à coller dans la variable `PAPERS_SEED` de l'hébergeur. |
+
+**Pour que le site utilise exactement ces codes :**
+
+1. Dans les réglages de l'hébergeur, créez la variable `PAPERS_SEED` avec le contenu de `papiers-seed.txt`, **avant le premier démarrage**.
+2. Démarrez le site, ouvrez l'espace organisateur → **Aperçu** : l'**empreinte** (ex. `8F18-8288`) doit être **identique à celle imprimée** en haut de chaque série de tickets. Si elle est différente, les tickets ne correspondent pas aux codes du site.
+
+Garde-fous : si la base contient déjà d'autres codes que `PAPERS_SEED` (par exemple un test fait avec des codes au hasard), **le serveur refuse de démarrer** et affiche les deux empreintes ; videz le dossier de données (`DATA_DIR`) puis redémarrez. Une `PAPERS_SEED` invalide (79 papiers, doublon, mauvaise répartition…) est refusée de la même façon, avec la raison.
+
+Pour refaire les feuilles avec une autre adresse **sans changer les codes** : `--seed papiers/papiers-seed.txt --url nouvelle-adresse.fr`.
+
+> ⚠️ Ces fichiers contiennent les **vrais codes** : ne les commitez pas (le dossier est ignoré par git), ne les envoyez pas à n'importe qui.
 
 ## Appareils et reconnexion
 
@@ -115,7 +144,7 @@ scripts/  load-test.mjs  screenshots.mjs
 ## Tests
 
 ```bash
-npm test          # règles du jeu, API, concurrence, temps réel, persistance (57 tests, ~5 s)
+npm test          # règles du jeu, API, concurrence, temps réel, persistance (77 tests, ~8 s)
 npm run test:e2e  # parcours réels dans Chromium (21 tests, ~3 min)
 npm run load      # 150 joueurs + 150 flux en direct contre le vrai serveur, ~20 s
 npm run verify    # tout ce qui précède

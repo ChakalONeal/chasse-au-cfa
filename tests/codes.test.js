@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CODE_ALPHABET, CODE_LENGTH, formatCode, generateCode, isWellFormed, normalizeCode, seedCodes } from '../server/codes.js';
+import { CODE_ALPHABET, CODE_LENGTH, formatCode, generateCode, isWellFormed, normalizeCode } from '../server/codes.js';
+import { seedCodes } from '../server/papers.js';
 import { paperPlan } from '../server/config.js';
 import { openDb } from '../server/db.js';
 import { allCodes } from './helpers.js';
