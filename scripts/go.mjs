@@ -114,7 +114,7 @@ const logFile = fs.createWriteStream(path.join(DATA_DIR, 'serveur.log'), { flags
 let serverRestarts = 0;
 // Réseau local : écoute sur toutes les interfaces + flux continu. Sinon (tunnel) : seulement ce PC + interrogation.
 let lanMode = !USE_TUNNEL;
-let switchingMode = false;
+let restartTimer = null; // relance automatique en attente (annulée par un changement de mode)
 function startServer() {
   const env = {
     ...process.env,
@@ -128,16 +128,19 @@ function startServer() {
   delete env.PAPERS_SEED;
   if (seedText) env.PAPERS_SEED = seedText;
   let output = '';
-  server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  server = proc;
   const onData = (chunk) => {
     logFile.write(chunk);
     if (output.length < 20_000) output += chunk;
   };
-  server.stdout.on('data', onData);
-  server.stderr.on('data', onData);
-  server.once('exit', async (code) => {
+  proc.stdout.on('data', onData);
+  proc.stderr.on('data', onData);
+  proc.once('exit', async (code) => {
+    // Un serveur remplacé (changement de mode) ne déclenche rien : seul le serveur courant est relancé.
+    if (server !== proc) return;
     server = null;
-    if (stopping || switchingMode) return;
+    if (stopping) return;
     // Refus volontaire (codes en base ≠ codes imprimés, seed invalide) : relancer ne servirait à rien.
     const refusal = /ne sont PAS ceux de PAPERS_SEED|PAPERS_SEED invalide/.exec(output);
     if (refusal) {
@@ -154,8 +157,10 @@ function startServer() {
     serverRestarts += 1;
     warn(`Le serveur s'est arrêté (code ${code}). Relance automatique… (les données sont conservées)`);
     if (serverRestarts > 5) return await die(`Le serveur s'arrête en boucle. Détails dans ${path.join(DATA_DIR, 'serveur.log')}`);
-    await sleep(1500);
-    startServer();
+    restartTimer = setTimeout(() => {
+      restartTimer = null;
+      if (!stopping && !server) startServer();
+    }, 1500);
   });
 }
 
@@ -180,13 +185,15 @@ async function switchToLan() {
   if (lanMode) return;
   step('Passage en mode réseau local…');
   lanMode = true;
-  switchingMode = true;
-  if (server) {
-    const exited = new Promise((r) => server.once('exit', r));
-    server.kill('SIGTERM');
+  clearTimeout(restartTimer);
+  restartTimer = null;
+  const old = server;
+  server = null; // l'ancien serveur est remplacé : son arrêt ne doit pas déclencher de relance
+  if (old) {
+    const exited = new Promise((r) => old.once('exit', r));
+    old.kill('SIGTERM');
     await Promise.race([exited, sleep(5000)]);
   }
-  switchingMode = false;
   startServer();
   if (await waitHealthy(local, 30_000)) ok('Serveur joignable depuis le réseau local de ce PC');
   else await die(`Le serveur ne redémarre pas. Détails dans ${path.join(DATA_DIR, 'serveur.log')}`);
