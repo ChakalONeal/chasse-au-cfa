@@ -35,6 +35,8 @@ Le lanceur fait tout : installation au premier lancement, serveur avec les codes
 
 Limites du tunnel gratuit (documentation Cloudflare « Quick Tunnels ») : pas de flux SSE (l'appli passe automatiquement en mise à jour toutes les 4 s), 200 requêtes simultanées au maximum, aucune garantie de disponibilité, et **une nouvelle adresse à chaque relance du lanceur** : les élèves devront alors rouvrir le nouveau lien et retrouver leur profil avec leur code de secours (leurs points sont intacts). Le PC doit rester allumé, branché et connecté pendant toute la chasse.
 
+Si Cloudflare refuse le tunnel (erreur 429, réseau de l'école qui bloque, coupure), le lanceur réessaie 4 fois en vérifiant à chaque fois que l'adresse répond vraiment depuis Internet : une adresse morte n'est jamais annoncée. Après 4 échecs, la chasse passe **automatiquement sur le réseau local** (le serveur redémarre pour accepter les téléphones du même Wi-Fi) et l'affiche est refaite avec l'adresse locale. La raison exacte est affichée et notée dans `data/tunnel.log`. Même chose si le tunnel tombe en pleine chasse et ne peut pas être rouvert. **Le jour J, lancez la chasse 30 minutes avant** pour voir quelle adresse est utilisée avant d'imprimer l'affiche.
+
 Option : `--sans-tunnel` (réseau local seulement), `--port`, `--data`, `--seed`.
 
 ## Démarrer en local (développement)

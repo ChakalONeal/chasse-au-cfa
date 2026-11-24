@@ -112,14 +112,17 @@ for (let i = 0; i < 20 && !(await isFree(port)); i += 1) port += 1;
 /* ---------- 3. le serveur (relancé automatiquement s'il tombe) ---------- */
 const logFile = fs.createWriteStream(path.join(DATA_DIR, 'serveur.log'), { flags: 'a' });
 let serverRestarts = 0;
+// Réseau local : écoute sur toutes les interfaces + flux continu. Sinon (tunnel) : seulement ce PC + interrogation.
+let lanMode = !USE_TUNNEL;
+let switchingMode = false;
 function startServer() {
   const env = {
     ...process.env,
     PORT: String(port),
     DATA_DIR,
     ADMIN_TOKEN: adminToken,
-    HOST: USE_TUNNEL ? '127.0.0.1' : '0.0.0.0',
-    LIVE_MODE: USE_TUNNEL ? 'poll' : 'stream',
+    HOST: lanMode ? '0.0.0.0' : '127.0.0.1',
+    LIVE_MODE: lanMode ? 'stream' : 'poll',
     NODE_ENV: 'production',
   };
   delete env.PAPERS_SEED;
@@ -134,7 +137,7 @@ function startServer() {
   server.stderr.on('data', onData);
   server.once('exit', async (code) => {
     server = null;
-    if (stopping) return;
+    if (stopping || switchingMode) return;
     // Refus volontaire (codes en base ≠ codes imprimés, seed invalide) : relancer ne servirait à rien.
     const refusal = /ne sont PAS ceux de PAPERS_SEED|PAPERS_SEED invalide/.exec(output);
     if (refusal) {
@@ -156,9 +159,9 @@ function startServer() {
   });
 }
 
-async function waitHealthy(base, timeoutMs) {
+async function waitHealthy(base, timeoutMs, giveUp = () => false) {
   const until = Date.now() + timeoutMs;
-  while (Date.now() < until) {
+  while (Date.now() < until && !giveUp()) {
     try {
       const r = await fetch(`${base}/healthz`, { signal: AbortSignal.timeout(3000) });
       if (r.ok) return true;
@@ -171,6 +174,23 @@ async function waitHealthy(base, timeoutMs) {
 }
 
 const local = `http://127.0.0.1:${port}`;
+
+/** Tunnel impossible : redémarre le serveur pour qu'il soit joignable depuis le Wi-Fi (sinon il n'écoute que ce PC). */
+async function switchToLan() {
+  if (lanMode) return;
+  step('Passage en mode réseau local…');
+  lanMode = true;
+  switchingMode = true;
+  if (server) {
+    const exited = new Promise((r) => server.once('exit', r));
+    server.kill('SIGTERM');
+    await Promise.race([exited, sleep(5000)]);
+  }
+  switchingMode = false;
+  startServer();
+  if (await waitHealthy(local, 30_000)) ok('Serveur joignable depuis le réseau local de ce PC');
+  else await die(`Le serveur ne redémarre pas. Détails dans ${path.join(DATA_DIR, 'serveur.log')}`);
+}
 const admin = async (p) => {
   const r = await fetch(`${local}/api/admin${p}`, { headers: { authorization: `Bearer ${adminToken}` }, signal: AbortSignal.timeout(5000) });
   if (!r.ok) throw new Error(`admin ${p} : ${r.status}`);
@@ -253,35 +273,100 @@ async function findOrInstallCloudflared() {
 }
 
 let tunnelRestarts = 0;
-async function startTunnel(bin) {
+let tunnelReason = '';
+/**
+ * Une tentative de tunnel. Rend l'adresse publique, ou null (raison dans tunnelReason).
+ * Si un tunnel déjà annoncé se coupe pendant la chasse, onLost() est appelé.
+ */
+async function startTunnel(bin, onLost) {
+  tunnelReason = '';
   return new Promise((resolve) => {
     let found = false;
-    tunnel = spawn(bin, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const proc = spawn(bin, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    tunnel = proc;
     const tlog = fs.createWriteStream(path.join(DATA_DIR, 'tunnel.log'), { flags: 'a' });
     const onData = (chunk) => {
       tlog.write(chunk);
-      const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(String(chunk));
+      const text = String(chunk);
+      const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(text);
       if (m && !found) {
         found = true;
         resolve(m[0]);
       }
+      const failure = /(?:failed|error=|ERR )[^\n]*/.exec(text);
+      if (failure) tunnelReason = failure[0].replace(/^ERR\s+/, '').slice(0, 140);
     };
-    tunnel.stdout.on('data', onData);
-    tunnel.stderr.on('data', onData);
-    tunnel.once('error', () => !found && resolve(null));
-    tunnel.once('exit', async () => {
-      tunnel = null;
-      if (!found) return resolve(null);
-      if (stopping) return;
-      tunnelRestarts += 1;
-      warn('Le tunnel s’est coupé : relance… ⚠ L’ADRESSE VA CHANGER.');
-      if (tunnelRestarts > 10) return warn('Le tunnel tombe en boucle : vérifiez la connexion Internet du PC.');
-      await sleep(2000);
-      const next = await startTunnel(bin);
-      if (next) await announce(next, { changed: true });
+    proc.stdout.on('data', onData);
+    proc.stderr.on('data', onData);
+    proc.once('error', (err) => {
+      tunnelReason = err.message;
+      if (!found) resolve(null);
     });
-    setTimeout(() => !found && resolve(null), 60_000);
+    proc.once('exit', () => {
+      if (tunnel === proc) tunnel = null;
+      if (!found) return resolve(null);
+      if (!stopping && !proc.abandoned) onLost?.();
+    });
+    setTimeout(() => {
+      if (found) return;
+      tunnelReason ||= 'aucune adresse reçue en 60 s';
+      proc.abandoned = true;
+      proc.kill();
+      resolve(null);
+    }, 60_000);
   });
+}
+
+/**
+ * Ouvre un tunnel QUI RÉPOND depuis Internet, en réessayant : un refus passager (429, réseau qui hoquette)
+ * ne doit pas priver la chasse d'Internet, et une adresse morte ne doit jamais être annoncée aux élèves.
+ */
+const TUNNEL_RETRY_DELAYS_S = [5, 15, 30];
+async function openTunnel(bin) {
+  for (let attempt = 0; ; attempt += 1) {
+    if (stopping) return null;
+    step(attempt === 0 ? 'Ouverture du tunnel public…' : `Ouverture du tunnel public (essai ${attempt + 1})…`);
+    let lost = false;
+    let confirmed = false;
+    const url = await startTunnel(bin, () => {
+      if (lost) return;
+      lost = true;
+      // Seul un tunnel déjà vérifié et annoncé est relancé ; pendant la vérification, c'est cette boucle qui réessaie.
+      if (confirmed) onTunnelLost(bin);
+    });
+    if (url) {
+      step('Vérification depuis Internet…');
+      if (await waitHealthy(url, 60_000, () => lost)) {
+        confirmed = true;
+        ok('Le site répond depuis Internet');
+        return url;
+      }
+      lost = true; // ce tunnel est abandonné : sa coupure ne doit pas déclencher une relance
+      if (tunnel) {
+        tunnel.abandoned = true;
+        tunnel.kill();
+      }
+      tunnelReason = tunnelReason || 'l’adresse publique ne répond pas';
+    }
+    const delay = TUNNEL_RETRY_DELAYS_S[attempt];
+    if (delay === undefined || stopping) return null;
+    warn(`Tunnel indisponible (${tunnelReason || 'raison inconnue'}) : nouvel essai dans ${delay} s…`);
+    await sleep(delay * 1000);
+  }
+}
+
+/** Un tunnel annoncé s'est coupé : on en rouvre un, sinon la chasse passe sur le réseau local. */
+async function onTunnelLost(bin) {
+  if (stopping) return;
+  tunnelRestarts += 1;
+  warn('Le tunnel s’est coupé : relance… ⚠ L’ADRESSE VA CHANGER.');
+  await sleep(2000);
+  const next = tunnelRestarts <= 10 ? await openTunnel(bin) : null;
+  if (stopping) return;
+  if (next) return announce(next, { changed: true });
+  warn(`Tunnel impossible à rouvrir (${tunnelReason || 'raison inconnue'}) : la chasse passe sur le réseau local de ce PC.`);
+  await switchToLan();
+  await announce(lanUrls()[0] ?? local, { changed: true });
 }
 
 /* ---------- 6. affiche + annonce ---------- */
@@ -354,19 +439,11 @@ if (USE_TUNNEL) {
   } catch (err) {
     warn(`Tunnel impossible : ${err.message}`);
   }
-  let url = null;
-  if (bin) {
-    step('Ouverture du tunnel public…');
-    url = await startTunnel(bin);
-    if (url) {
-      step('Vérification depuis Internet…');
-      if (!(await waitHealthy(url, 60_000))) warn('L’adresse publique ne répond pas encore : réessayez dans une minute.');
-      else ok('Le site répond depuis Internet');
-    }
-  }
+  const url = bin ? await openTunnel(bin) : null;
   if (url) await announce(url);
   else {
-    warn('Pas de tunnel : la chasse n’est joignable que sur le réseau local de ce PC.');
+    warn(`Pas de tunnel (${tunnelReason || 'raison inconnue'}, détails dans ${path.join(DATA_DIR, 'tunnel.log')}) : la chasse n’est joignable que sur le réseau local de ce PC.`);
+    await switchToLan();
     await announce(lanUrls()[0] ?? local);
   }
 } else {
