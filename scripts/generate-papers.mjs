@@ -77,19 +77,20 @@ const page = (title, design, body) =>
 
 function renderHtml(design, { legend }) {
   const total = papers.length;
-  let serial = 0;
+  // Numéro de série et couleur tirés du rang ALPHABÉTIQUE du code (codes aléatoires) : ils ne disent rien de l'école
+  // ni du niveau. Les numéroter dans l'ordre des feuilles (triées par école puis niveau) trahirait la cachette.
+  const rank = new Map([...papers].map((p) => p.code).sort().map((code, i) => [code, i]));
   const blocks = bySchool
     .map(({ school, papers: list }) => {
       const slips = list
-        .map((p, index) => {
-          serial += 1;
+        .map((p) => {
           const t = {
             code: formatCode(p.code),
             points: p.points,
             how,
             legend: legend ? `${schoolInfo(p.school).short} · ${levelInfo(p.level).label}` : '',
-            index,
-            serial,
+            index: rank.get(p.code),
+            serial: rank.get(p.code) + 1,
             total,
           };
           return `\n    <div class="slip">${design.slip(t)}</div>`;
@@ -130,6 +131,11 @@ function renderCsv() {
 
 /* ---------- écriture ---------- */
 fs.mkdirSync(outDir, { recursive: true });
+// Supprime les feuilles d'une génération précédente : elles pourraient porter d'AUTRES codes que le nouveau papiers-seed.txt
+// (ex. --design sticker après une génération complète, ou --no-pdf qui laisserait d'anciens PDF).
+for (const name of fs.readdirSync(outDir)) {
+  if (/^(tickets-.+|apercu-designs)\.(html|pdf)$/.test(name)) fs.rmSync(path.join(outDir, name));
+}
 const write = (name, content) => {
   const file = path.join(outDir, name);
   fs.writeFileSync(file, content, { mode: 0o600 });

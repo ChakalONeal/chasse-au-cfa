@@ -73,6 +73,30 @@ test('generate-papers --design : un seul design, et un design inconnu est refus�
   assert.throws(() => run('--out', path.join(dir, 'b'), '--design', 'licorne'), (err) => /Design inconnu/.test(String(err.stderr)));
 });
 
+test('generate-papers : une nouvelle génération efface les anciennes feuilles (codes périmés)', () => {
+  const out = path.join(tempDir('cfa-gen-'), 'papiers');
+  run('--out', out);
+  run('--out', out, '--design', 'sticker');
+  const files = fs.readdirSync(out);
+  assert.ok(!files.some((f) => /^tickets-(classique|tresor|ticket-or)-/.test(f)), 'aucune feuille périmée ne reste');
+  const papers = parseSeed(fs.readFileSync(path.join(out, 'papiers-seed.txt'), 'utf8'));
+  const html = fs.readFileSync(path.join(out, 'tickets-sticker-sans-legende.html'), 'utf8');
+  for (const p of papers) assert.ok(html.includes(`${p.code.slice(0, 4)}-${p.code.slice(4)}`));
+});
+
+test('generate-papers : le numéro du ticket d’or ne trahit ni l’école ni le niveau', () => {
+  const out = path.join(tempDir('cfa-gen-'), 'papiers');
+  run('--out', out, '--design', 'ticket-or');
+  const papers = parseSeed(fs.readFileSync(path.join(out, 'papiers-seed.txt'), 'utf8'));
+  const html = fs.readFileSync(path.join(out, 'tickets-ticket-or-sans-legende.html'), 'utf8');
+  const sorted = papers.map((p) => p.code).sort();
+  for (const p of papers) {
+    const serial = String(sorted.indexOf(p.code) + 1).padStart(2, '0');
+    const at = html.indexOf(`${p.code.slice(0, 4)}-${p.code.slice(4)}`);
+    assert.ok(html.slice(at, at + 600).includes(`N° ${serial}/80`), 'numéro = rang alphabétique du code (aléatoire)');
+  }
+});
+
 test('generate-papers : deux générations donnent des codes différents ; un fichier invalide est refusé clairement', () => {
   const dir = tempDir('cfa-gen-');
   run('--out', path.join(dir, 'a'));
