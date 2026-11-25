@@ -1,12 +1,15 @@
 // Génère les tickets de la chasse À L'AVANCE : codes, feuilles à imprimer (PDF), liste maître.
 //
-//   node scripts/generate-papers.mjs --out ./papiers [--url chasse.exemple.fr] [--seed fichier.txt] [--no-pdf]
+//   node scripts/generate-papers.mjs --out ./papiers [--url chasse.exemple.fr] [--seed fichier.txt] [--design sticker] [--no-pdf]
 //
-// Produit dans le dossier --out :
-//   papiers-seed.txt                    UNE ligne à coller dans la variable PAPERS_SEED de l'hébergeur
-//   tickets-avec-legende.pdf / .html    80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chaque ticket
-//   tickets-sans-legende.pdf / .html    les mêmes sans la légende (les élèves ne voient pas le niveau sur le papier)
-//   liste-maitre.csv                    les 80 papiers (code, école, niveau, points) + une colonne « emplacement » à remplir
+// Produit dans le dossier --out (un jeu de feuilles par design, TOUS avec les mêmes codes) :
+//   papiers-seed.txt                              UNE ligne à coller dans la variable PAPERS_SEED de l'hébergeur
+//   tickets-<design>-avec-legende.pdf / .html     80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chaque ticket
+//   tickets-<design>-sans-legende.pdf / .html     les mêmes sans la légende (les élèves ne voient pas le niveau sur le papier)
+//   apercu-designs.pdf / .html                    les 4 designs côte à côte, avec des codes fictifs (sans risque à partager)
+//   liste-maitre.csv                              les 80 papiers (code, école, niveau, points) + une colonne « emplacement » à remplir
+//
+// Designs (--design, plusieurs séparés par des virgules ; par défaut : tous) : classique, sticker, tresor, ticket-or.
 //
 // ⚠️ Ces fichiers contiennent les VRAIS codes : ne les commitez jamais (le dossier « papiers/ » est ignoré par git).
 // Pour refaire les feuilles avec une autre adresse SANS changer les codes : --seed papiers-seed.txt --url nouvelle-adresse
@@ -15,6 +18,7 @@ import path from 'node:path';
 import { LEVELS, SCHOOLS, levelInfo, schoolInfo } from '../server/config.js';
 import { formatCode } from '../server/codes.js';
 import { PapersError, fingerprint, formatSeed, generatePapers, parseSeed } from '../server/papers.js';
+import { BASE_CSS, DESIGNS, designByKey } from './ticket-designs.mjs';
 
 /* ---------- arguments ---------- */
 const args = process.argv.slice(2);
@@ -25,8 +29,16 @@ const opt = (name) => {
 const flag = (name) => args.includes(`--${name}`);
 
 if (flag('help') || flag('h')) {
-  console.log('Usage : node scripts/generate-papers.mjs --out <dossier> [--url <adresse>] [--seed <fichier>] [--no-pdf]');
+  console.log('Usage : node scripts/generate-papers.mjs --out <dossier> [--url <adresse>] [--seed <fichier>] [--design <noms>] [--no-pdf]');
+  console.log(`Designs : ${DESIGNS.map((d) => d.key).join(', ')} (par défaut : tous)`);
   process.exit(0);
+}
+
+const designKeys = (opt('design') ?? 'all').split(',').map((s) => s.trim()).filter(Boolean);
+const designs = designKeys.includes('all') ? DESIGNS : designKeys.map(designByKey);
+if (designs.length === 0 || designs.some((d) => !d)) {
+  console.error(`✗ Design inconnu : « ${opt('design')} ». Choix possibles : ${DESIGNS.map((d) => d.key).join(', ')}.`);
+  process.exit(1);
 }
 
 const outDir = path.resolve(opt('out') ?? 'papiers');
@@ -57,43 +69,54 @@ const bySchool = SCHOOLS.map((school) => ({
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const font = fs.readFileSync(path.join(root, 'public/fonts/bricolage-grotesque.woff2')).toString('base64');
+const FONT_CSS = `@font-face { font-family: 'Bricolage Grotesque'; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 200 800; }`;
+const how = url ? `<b>${escapeHtml(url)}</b>` : 'Tape ce code dans l’appli';
 
-const CSS = `
-@font-face { font-family: 'Bricolage Grotesque'; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 200 800; }
-@page { size: A4; margin: 9mm; }
-* { box-sizing: border-box; }
-html, body { margin: 0; background: #fff; color: #000; font-family: 'Bricolage Grotesque', system-ui, sans-serif; }
-.block { break-after: page; }
-.block:last-child { break-after: auto; }
-.meta { margin: 0 0 1.5mm; font-size: 7pt; color: #555; }
-.sheet { display: grid; grid-template-columns: repeat(3, 63mm); justify-content: start; }
-.slip { display: grid; grid-template-rows: auto 1fr auto; width: 63mm; height: 38mm; padding: 3mm 3.5mm 2.5mm; border: 0.3mm dashed #333; overflow: hidden; break-inside: avoid; }
-.top { display: flex; align-items: center; justify-content: space-between; font-size: 8pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.pts { padding: 0.6mm 2.6mm; border: 0.5mm solid #000; border-radius: 99mm; font-size: 12pt; letter-spacing: 0; }
-.code { align-self: center; font-family: ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace; font-size: 17pt; font-weight: 800; letter-spacing: 0.08em; text-align: center; }
-.foot { display: grid; gap: 0.5mm; font-size: 6.5pt; font-weight: 600; color: #333; white-space: nowrap; }
-.foot .legend { font-size: 7.5pt; font-weight: 800; color: #000; }
-.foot b { color: #000; }
-`;
+const page = (title, design, body) =>
+  `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${FONT_CSS}${BASE_CSS}${design.css}</style></head><body>${body}</body></html>`;
 
-function renderHtml({ legend }) {
-  const how = url ? `<b>${escapeHtml(url)}</b>` : 'Tape ce code dans l’appli';
+function renderHtml(design, { legend }) {
+  const total = papers.length;
+  let serial = 0;
   const blocks = bySchool
     .map(({ school, papers: list }) => {
       const slips = list
-        .map(
-          (p) => `
-    <div class="slip">
-      <div class="top"><span>Chasse au CFA</span><span class="pts">${p.points} pts</span></div>
-      <div class="code">${formatCode(p.code)}</div>
-      <div class="foot">${legend ? `<span class="legend">${escapeHtml(schoolInfo(p.school).short)} · ${escapeHtml(levelInfo(p.level).label)}</span>` : ''}<span>${how}</span></div>
-    </div>`,
-        )
+        .map((p, index) => {
+          serial += 1;
+          const t = {
+            code: formatCode(p.code),
+            points: p.points,
+            how,
+            legend: legend ? `${schoolInfo(p.school).short} · ${levelInfo(p.level).label}` : '',
+            index,
+            serial,
+            total,
+          };
+          return `\n    <div class="slip">${design.slip(t)}</div>`;
+        })
         .join('');
-      return `<section class="block"><p class="meta">Chasse au CFA · ${escapeHtml(school.name)} · ${list.length} papiers · empreinte ${fp}</p><div class="sheet">${slips}</div></section>`;
+      return `<section class="block"><p class="meta">Chasse au CFA · ${escapeHtml(school.name)} · ${list.length} papiers · design ${escapeHtml(design.name)} · empreinte ${fp}</p><div class="sheet">${slips}</div></section>`;
     })
     .join('\n');
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Chasse au CFA — tickets${legend ? ' (avec légende)' : ' (sans légende)'}</title><style>${CSS}</style></head><body>${blocks}</body></html>`;
+  return page(`Chasse au CFA — tickets ${design.name}${legend ? ' (avec légende)' : ' (sans légende)'}`, design, blocks);
+}
+
+/** Planche d'aperçu des designs avec des codes FICTIFS : peut être montrée sans risque. */
+function renderPreview() {
+  const samples = [
+    { code: 'EXEM-PLE2', points: 10, legend: 'Montsouris · Facile' },
+    { code: 'TEST-4CFA', points: 45, legend: 'Montrouge · Difficile' },
+    { code: 'DEMO-7XYZ', points: 85, legend: '' },
+  ];
+  const css = DESIGNS.map((d) => d.css).join('');
+  const rows = DESIGNS.map((d) => {
+    const slips = samples.map((s, index) => `<div class="slip">${d.slip({ ...s, how, index, serial: index + 1, total: papers.length })}</div>`).join('');
+    return `<section class="row"><h2>${escapeHtml(d.name)} <small>— ${escapeHtml(d.description)}</small></h2><div class="sheet">${slips}</div></section>`;
+  }).join('');
+  const extra = `.row { margin-bottom: 7mm; } h2 { margin: 0 0 2mm; font-size: 12pt; } h2 small { font-weight: 500; font-size: 8.5pt; color: #555; }
+h1 { font-size: 16pt; margin: 0 0 1mm; } .intro { margin: 0 0 6mm; font-size: 9pt; color: #555; }`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Chasse au CFA — aperçu des designs</title><style>${FONT_CSS}${BASE_CSS}${css}${extra}</style></head><body>
+<h1>Chasse au CFA — 4 designs de tickets</h1><p class="intro">Codes fictifs (exemples). Taille réelle : 63 × 38 mm, 21 tickets par A4.</p>${rows}</body></html>`;
 }
 
 function renderCsv() {
@@ -115,10 +138,17 @@ const write = (name, content) => {
 
 write('papiers-seed.txt', `${formatSeed(papers)}\n`);
 write('liste-maitre.csv', renderCsv());
-const htmlWith = write('tickets-avec-legende.html', renderHtml({ legend: true }));
-const htmlWithout = write('tickets-sans-legende.html', renderHtml({ legend: false }));
-
-const written = ['papiers-seed.txt', 'liste-maitre.csv', 'tickets-avec-legende.html', 'tickets-sans-legende.html'];
+const written = ['papiers-seed.txt', 'liste-maitre.csv'];
+const sheets = []; // [fichier html, nom du pdf]
+for (const design of designs) {
+  for (const legend of [true, false]) {
+    const base = `tickets-${design.key}-${legend ? 'avec' : 'sans'}-legende`;
+    sheets.push([write(`${base}.html`, renderHtml(design, { legend })), `${base}.pdf`]);
+    written.push(`${base}.html`);
+  }
+}
+sheets.push([write('apercu-designs.html', renderPreview()), 'apercu-designs.pdf']);
+written.push('apercu-designs.html');
 
 /* ---------- PDF (via le Chromium déjà présent ; sinon on s'en passe) ---------- */
 async function makePdfs() {
@@ -132,7 +162,7 @@ async function makePdfs() {
   let browser;
   try {
     browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-    for (const [html, name] of [[htmlWith, 'tickets-avec-legende.pdf'], [htmlWithout, 'tickets-sans-legende.pdf']]) {
+    for (const [html, name] of sheets) {
       const page = await browser.newPage();
       await page.setContent(fs.readFileSync(html, 'utf8'), { waitUntil: 'load' });
       await page.evaluate(() => document.fonts.ready);

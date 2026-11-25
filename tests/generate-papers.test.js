@@ -18,8 +18,8 @@ test('generate-papers : produit une liste valide, des feuilles de 80 tickets et 
   assert.equal(papers.length, 80);
   assert.ok(log.includes(`empreinte ${fingerprint(papers)}`));
 
-  const withLegend = fs.readFileSync(path.join(out, 'tickets-avec-legende.html'), 'utf8');
-  const without = fs.readFileSync(path.join(out, 'tickets-sans-legende.html'), 'utf8');
+  const withLegend = fs.readFileSync(path.join(out, 'tickets-classique-avec-legende.html'), 'utf8');
+  const without = fs.readFileSync(path.join(out, 'tickets-classique-sans-legende.html'), 'utf8');
   assert.equal((withLegend.match(/class="slip"/g) ?? []).length, 80);
   assert.equal((without.match(/class="slip"/g) ?? []).length, 80);
   assert.ok(withLegend.includes('Montsouris · Facile') && withLegend.includes('Montrouge · Difficile'));
@@ -27,6 +27,17 @@ test('generate-papers : produit une liste valide, des feuilles de 80 tickets et 
   assert.ok(withLegend.includes('chasse.exemple.fr') && !withLegend.includes('https://'), 'adresse nettoyée (sans https:// ni / final)');
   assert.ok(withLegend.includes(fingerprint(papers)), "l'empreinte est imprimée sur la feuille");
   for (const p of papers) assert.ok(withLegend.includes(`${p.code.slice(0, 4)}-${p.code.slice(4)}`), `ticket manquant : ${p.code}`);
+
+  for (const design of ['classique', 'sticker', 'tresor', 'ticket-or']) {
+    for (const variant of ['avec', 'sans']) {
+      const html = fs.readFileSync(path.join(out, `tickets-${design}-${variant}-legende.html`), 'utf8');
+      assert.equal((html.match(/class="slip"/g) ?? []).length, 80, `${design} ${variant} légende : 80 tickets`);
+      for (const p of papers) assert.ok(html.includes(`${p.code.slice(0, 4)}-${p.code.slice(4)}`), `${design} : ticket manquant`);
+      if (variant === 'sans') assert.ok(!/Facile|Interm|Difficile/.test(html.replace(/<style>[\s\S]*?<\/style>/, '')), `${design} : aucune légende`);
+    }
+  }
+  const preview = fs.readFileSync(path.join(out, 'apercu-designs.html'), 'utf8');
+  for (const p of papers) assert.ok(!preview.includes(p.code.slice(0, 4) + '-' + p.code.slice(4)), "l'aperçu n'utilise que des codes fictifs");
 
   const csv = fs.readFileSync(path.join(out, 'liste-maitre.csv'), 'utf8').trim().split('\r\n');
   assert.equal(csv.length, 81, 'en-tête + 80 papiers');
@@ -50,7 +61,16 @@ test('generate-papers --seed : refaire les feuilles ne change PAS les codes (mê
   const seedA = fs.readFileSync(path.join(first, 'papiers-seed.txt'), 'utf8');
   const seedB = fs.readFileSync(path.join(second, 'papiers-seed.txt'), 'utf8');
   assert.equal(fingerprint(parseSeed(seedA)), fingerprint(parseSeed(seedB)));
-  assert.ok(fs.readFileSync(path.join(second, 'tickets-avec-legende.html'), 'utf8').includes('nouvelle-adresse.fr'));
+  assert.ok(fs.readFileSync(path.join(second, 'tickets-classique-avec-legende.html'), 'utf8').includes('nouvelle-adresse.fr'));
+});
+
+test('generate-papers --design : un seul design, et un design inconnu est refusé', () => {
+  const dir = tempDir('cfa-gen-');
+  run('--out', path.join(dir, 'a'), '--design', 'sticker');
+  const files = fs.readdirSync(path.join(dir, 'a'));
+  assert.ok(files.includes('tickets-sticker-avec-legende.html') && files.includes('tickets-sticker-sans-legende.html'));
+  assert.ok(!files.some((f) => f.startsWith('tickets-classique')));
+  assert.throws(() => run('--out', path.join(dir, 'b'), '--design', 'licorne'), (err) => /Design inconnu/.test(String(err.stderr)));
 });
 
 test('generate-papers : deux générations donnent des codes différents ; un fichier invalide est refusé clairement', () => {

@@ -105,10 +105,15 @@ Le dossier `papiers/` contient :
 
 | Fichier | Rôle |
 | --- | --- |
-| `tickets-avec-legende.pdf` | 80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chacun : pratique pour trier et cacher. |
-| `tickets-sans-legende.pdf` | Les mêmes sans la légende : les élèves ne voient pas le niveau sur le papier. |
+| `apercu-designs.pdf` | Les **4 designs** côte à côte (codes fictifs) pour choisir. |
+| `tickets-<design>-avec-legende.pdf` | 80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chacun : pratique pour trier et cacher. |
+| `tickets-<design>-sans-legende.pdf` | Les mêmes sans la légende : les élèves ne voient pas le niveau sur le papier. |
 | `liste-maitre.csv` | Les 80 papiers (code, école, niveau, points) + une colonne `emplacement` à remplir. |
 | `papiers-seed.txt` | **Une ligne** à coller dans la variable `PAPERS_SEED` de l'hébergeur. |
+
+Quatre designs, **tous avec les mêmes codes** (n'en imprimez qu'un) : `classique` (noir et blanc, économe en encre), `sticker` (couleurs de l'appli),
+`tresor` (carte au trésor, parchemin et sceau de cire), `ticket-or` (billet doré avec talon). Même format partout (63 × 38 mm, 21 par A4).
+Aucun design ne colore les tickets selon le niveau. `--design sticker` (ou `--design sticker,tresor`) ne produit que ceux-là.
 
 **Pour que le site utilise exactement ces codes :**
 
