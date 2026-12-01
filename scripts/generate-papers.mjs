@@ -224,7 +224,7 @@ const pdfNote = flag('no-pdf') ? 'PDF ignoré (--no-pdf).' : await makePdfs();
 /* ---------- compte rendu (jamais les codes eux-mêmes) ---------- */
 console.log(`\n✓ ${papers.length} papiers ${seedFile ? 'relus depuis ' + path.basename(seedFile) : 'générés'} — empreinte ${fp}`);
 console.log(`  Dossier : ${outDir}`);
-console.log(withQr ? `  QR codes : ${qrBase}?c=… (page relais : voir relais/LISEZMOI.md)` : '  Sans QR code (--sans-qr).');
+console.log(withQr ? `  QR codes : ${qrBase}?c=… (page relais : voir docs/LISEZMOI.md)` : '  Sans QR code (--sans-qr).');
 for (const name of written) console.log(`   · ${name}`);
 if (pdfNote) console.log(`\n⚠️ ${pdfNote}`);
 console.log(`

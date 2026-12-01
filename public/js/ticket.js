@@ -1,5 +1,5 @@
 /*
- * Le QR code d'un ticket contient un lien « https://…/chasse-au-cfa-relais/?c=K7Q2M9XP ».
+ * Le QR code d'un ticket contient un lien « https://chakaloneal.github.io/chasse-au-cfa/?c=K7Q2M9XP ».
  * Ici on retrouve le code, que le QR ait été lu par l'appareil photo (lien ouvert) ou par le scanner de l'appli.
  */
 

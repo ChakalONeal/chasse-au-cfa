@@ -29,7 +29,7 @@ after(async () => {
   await browser?.close();
 });
 
-/** Ce que la page relais fait : « …/chasse-relais/?c=CODE » → « <adresse du jour>/?c=CODE ». */
+/** Ce que la page relais fait : « …/chasse-au-cfa/?c=CODE » → « <adresse du jour>/?c=CODE ». */
 const viaRelay = (base, code) => `${base}/?c=${new URL(ticketLink(code)).searchParams.get('c')}`;
 
 async function newPage(app) {
