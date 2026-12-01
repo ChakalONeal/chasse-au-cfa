@@ -9,9 +9,9 @@ const pretty = (code) => (code.length > 4 ? `${code.slice(0, 4)}-${code.slice(4)
 /**
  * Vue « Code » : mes points, la saisie d'un code, ce qu'il reste à trouver, le fil en direct.
  * Les éléments sont créés UNE fois puis mis à jour en place (la saisie en cours n'est jamais perdue).
- * @param {{ onClaim: (code:string)=>Promise<void> }} opts
+ * @param {{ onClaim: (code:string)=>Promise<void>, onScan: ()=>Promise<void> }} opts
  */
-export function createHome({ onClaim }) {
+export function createHome({ onClaim, onScan }) {
   /* ---------- carte « moi » ---------- */
   const hello = h('p', { class: 'me-card__hello' });
   const points = h('span', { class: 'points-big num' }, '0');
@@ -42,7 +42,18 @@ export function createHome({ onClaim }) {
   });
   const message = h('p', { class: 'code-msg form-note', id: 'code-msg', role: 'alert', hidden: true });
   const button = h('button', { class: 'btn btn--pink btn--block', type: 'submit' }, 'Valider le code');
-  const form = h('form', { class: 'card code-card', novalidate: true }, h('p', { class: 'eyebrow' }, 'Un papier trouvé ?'), h('h2', { class: 'h2' }, 'Tape son code'), input, message, button);
+  const scan = h('button', { class: 'btn btn--cyan btn--block scan-btn', type: 'button', onclick: () => onScan() }, h('span', { 'aria-hidden': 'true' }, '📷'), 'Scanner le QR code');
+  const form = h(
+    'form',
+    { class: 'card code-card', novalidate: true },
+    h('p', { class: 'eyebrow' }, 'Un papier trouvé ?'),
+    h('h2', { class: 'h2' }, 'Scanne-le'),
+    scan,
+    h('p', { class: 'code-or' }, h('span', {}, 'ou tape son code')),
+    input,
+    message,
+    button,
+  );
 
   let cooldownTimer = 0;
 

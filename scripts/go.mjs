@@ -18,6 +18,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import QRCode from 'qrcode';
+import { RELAY } from '../server/config.js';
 import { fingerprint, parseSeed, PapersError } from '../server/papers.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -437,6 +438,56 @@ ${changed ? `\n  ${C.y}${C.b}Les élèves doivent rouvrir le NOUVEAU lien et ret
   Pour arrêter : Ctrl+C (les résultats sont sauvegardés automatiquement).
 `);
   if (changed) openInBrowser(poster);
+  if (!TEST) watchRelay(url);
+}
+
+/* ---------- 6 bis. QR codes des tickets : la page relais doit pointer ICI ---------- */
+// Les QR codes imprimés mènent à une page à adresse fixe (GitHub Pages) qui lit « adresse.txt » et y renvoie l'élève.
+// Cette adresse-là, c'est l'organisateur qui la met à jour (1 clic sur GitHub). On vérifie toutes les 30 s.
+async function relayAddress() {
+  const res = await fetch(`${RELAY.url}adresse.txt?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const line = (await res.text()).split(/\r?\n/).map((l) => l.trim()).find((l) => /^https?:\/\/\S+$/i.test(l) && !l.includes('exemple'));
+  return line ? line.replace(/\/+$/, '') : null;
+}
+
+let relayTimer = null;
+let relayState = '';
+function watchRelay(url) {
+  clearInterval(relayTimer);
+  relayState = '';
+  const target = url.replace(/\/+$/, '');
+  const check = async () => {
+    let current;
+    let state;
+    try {
+      current = await relayAddress();
+      state = current === target ? 'ok' : 'wrong';
+    } catch (err) {
+      state = `down:${err.message}`;
+    }
+    if (state === relayState) return; // on ne répète un message que si la situation change
+    relayState = state;
+    if (state === 'ok') {
+      ok(`QR codes des tickets : la page relais pointe bien ici ✔ (${RELAY.url})`);
+      return;
+    }
+    if (state === 'wrong') {
+      say(`
+  ${C.y}${C.b}📷 QR CODES DES TICKETS — À FAIRE MAINTENANT (1 minute)${C.x}
+  La page relais envoie encore les élèves vers : ${current ?? '(aucune adresse)'}
+  1. Ouvrez : ${C.c}${RELAY.editUrl}${C.x}
+  2. Remplacez l'adresse par : ${C.c}${C.b}${target}${C.x}
+  3. Cliquez sur « Commit changes ». Les QR codes marcheront 1 à 2 minutes après (ce message passera au vert).
+  En attendant, les élèves peuvent scanner les tickets avec le bouton « Scanner » de l'appli, ou taper les codes.
+`);
+      return;
+    }
+    warn(`Page relais des QR codes injoignable (${state.slice(5)}) : ${RELAY.url} — les élèves peuvent toujours scanner dans l'appli ou taper les codes.`);
+  };
+  check();
+  relayTimer = setInterval(check, 30_000);
+  timers.push(relayTimer);
 }
 
 if (USE_TUNNEL) {

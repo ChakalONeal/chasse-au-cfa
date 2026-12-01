@@ -1,6 +1,6 @@
 // Génère les tickets de la chasse À L'AVANCE : codes, feuilles à imprimer (PDF), liste maître.
 //
-//   node scripts/generate-papers.mjs --out ./papiers [--url chasse.exemple.fr] [--seed fichier.txt] [--design sticker] [--no-pdf]
+//   node scripts/generate-papers.mjs --out ./papiers [--url chasse.exemple.fr] [--seed fichier.txt] [--design sticker] [--sans-qr] [--no-pdf]
 //
 // Produit dans le dossier --out (un jeu de feuilles par design, TOUS avec les mêmes codes) :
 //   papiers-seed.txt                              UNE ligne à coller dans la variable PAPERS_SEED de l'hébergeur
@@ -11,11 +11,15 @@
 //
 // Designs (--design, plusieurs séparés par des virgules ; par défaut : tous) : classique, sticker, tresor, ticket-or.
 //
+// QR code : chaque ticket porte un QR code « page relais + code » (RELAY dans server/config.js, ou --qr-base <adresse>).
+// Pris en photo, il ouvre la chasse et valide le ticket ; le scanner de l'appli le lit aussi. --sans-qr : tickets sans QR.
+//
 // ⚠️ Ces fichiers contiennent les VRAIS codes : ne les commitez jamais (le dossier « papiers/ » est ignoré par git).
 // Pour refaire les feuilles avec une autre adresse SANS changer les codes : --seed papiers-seed.txt --url nouvelle-adresse
 import fs from 'node:fs';
 import path from 'node:path';
-import { LEVELS, SCHOOLS, levelInfo, schoolInfo } from '../server/config.js';
+import QRCode from 'qrcode';
+import { LEVELS, RELAY, SCHOOLS, levelInfo, schoolInfo, ticketLink } from '../server/config.js';
 import { formatCode } from '../server/codes.js';
 import { PapersError, fingerprint, formatSeed, generatePapers, parseSeed } from '../server/papers.js';
 import { BASE_CSS, DESIGNS, designByKey } from './ticket-designs.mjs';
@@ -29,9 +33,16 @@ const opt = (name) => {
 const flag = (name) => args.includes(`--${name}`);
 
 if (flag('help') || flag('h')) {
-  console.log('Usage : node scripts/generate-papers.mjs --out <dossier> [--url <adresse>] [--seed <fichier>] [--design <noms>] [--no-pdf]');
+  console.log('Usage : node scripts/generate-papers.mjs --out <dossier> [--url <adresse>] [--seed <fichier>] [--design <noms>] [--qr-base <adresse> | --sans-qr] [--no-pdf]');
   console.log(`Designs : ${DESIGNS.map((d) => d.key).join(', ')} (par défaut : tous)`);
   process.exit(0);
+}
+
+const withQr = !flag('sans-qr');
+const qrBase = opt('qr-base') ?? RELAY.url;
+if (withQr && !/^https:\/\/[^\s?#]+\/$/.test(qrBase)) {
+  console.error(`✗ --qr-base doit être une adresse https qui se termine par « / » (reçu « ${qrBase} »).`);
+  process.exit(1);
 }
 
 const designKeys = (opt('design') ?? 'all').split(',').map((s) => s.trim()).filter(Boolean);
@@ -70,7 +81,28 @@ const bySchool = SCHOOLS.map((school) => ({
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const font = fs.readFileSync(path.join(root, 'public/fonts/bricolage-grotesque.woff2')).toString('base64');
 const FONT_CSS = `@font-face { font-family: 'Bricolage Grotesque'; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 200 800; }`;
-const how = url ? `<b>${escapeHtml(url)}</b>` : 'Tape ce code dans l’appli';
+const how = withQr ? 'Scanne le QR code !' : url ? `<b>${escapeHtml(url)}</b>` : 'Tape ce code dans l’appli';
+
+/** QR code en SVG (modules foncés regroupés par lignes : fichier léger, bords nets à l'impression). */
+function qrSvg(text) {
+  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const n = modules.size;
+  let d = '';
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; ) {
+      if (!modules.data[y * n + x]) {
+        x += 1;
+        continue;
+      }
+      let run = 1;
+      while (x + run < n && modules.data[y * n + x + run]) run += 1;
+      d += `M${x} ${y}h${run}v1h-${run}z`;
+      x += run;
+    }
+  }
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+}
+const qrFor = (code) => (withQr ? qrSvg(ticketLink(code, qrBase)) : '');
 
 const page = (title, design, body) =>
   `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${FONT_CSS}${BASE_CSS}${design.css}</style></head><body>${body}</body></html>`;
@@ -89,6 +121,7 @@ function renderHtml(design, { legend }) {
             points: p.points,
             how,
             legend: legend ? `${schoolInfo(p.school).short} · ${levelInfo(p.level).label}` : '',
+            qr: qrFor(p.code),
             index: rank.get(p.code),
             serial: rank.get(p.code) + 1,
             total,
@@ -111,7 +144,9 @@ function renderPreview() {
   ];
   const css = DESIGNS.map((d) => d.css).join('');
   const rows = DESIGNS.map((d) => {
-    const slips = samples.map((s, index) => `<div class="slip">${d.slip({ ...s, how, index, serial: index + 1, total: papers.length })}</div>`).join('');
+    const slips = samples
+      .map((s, index) => `<div class="slip">${d.slip({ ...s, how, qr: withQr ? qrSvg(ticketLink(s.code.replace('-', ''), qrBase)) : '', index, serial: index + 1, total: papers.length })}</div>`)
+      .join('');
     return `<section class="row"><h2>${escapeHtml(d.name)} <small>— ${escapeHtml(d.description)}</small></h2><div class="sheet">${slips}</div></section>`;
   }).join('');
   const extra = `.row { margin-bottom: 7mm; } h2 { margin: 0 0 2mm; font-size: 12pt; } h2 small { font-weight: 500; font-size: 8.5pt; color: #555; }
@@ -189,6 +224,7 @@ const pdfNote = flag('no-pdf') ? 'PDF ignoré (--no-pdf).' : await makePdfs();
 /* ---------- compte rendu (jamais les codes eux-mêmes) ---------- */
 console.log(`\n✓ ${papers.length} papiers ${seedFile ? 'relus depuis ' + path.basename(seedFile) : 'générés'} — empreinte ${fp}`);
 console.log(`  Dossier : ${outDir}`);
+console.log(withQr ? `  QR codes : ${qrBase}?c=… (page relais : voir relais/LISEZMOI.md)` : '  Sans QR code (--sans-qr).');
 for (const name of written) console.log(`   · ${name}`);
 if (pdfNote) console.log(`\n⚠️ ${pdfNote}`);
 console.log(`

@@ -350,7 +350,8 @@ export function createGame(db, { now = Date.now, onChange = () => {} } = {}) {
       const existing = q.claimByCode.get(paper.id);
       if (existing) {
         if (existing.player_id === playerId) return { paper, alreadyMine: true, previousRank: null };
-        throw new GameError('already_claimed', 409, 'Trop tard : quelqu’un a déjà validé ce papier.');
+        // On dit QUAND (pour l'écran « Trop tard ! »), jamais QUI : le refus ne désigne personne.
+        throw new GameError('already_claimed', 409, 'Trop tard : quelqu’un a déjà validé ce papier.', { at: existing.created_at });
       }
 
       const before = q.playerById.get(playerId);

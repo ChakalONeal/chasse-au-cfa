@@ -6,6 +6,7 @@ Des papiers portant un **code** et des **points** sont cachés dans les deux éc
 (nom, prénom, classe), tapent le code de chaque papier trouvé, cumulent des points et suivent un
 **classement commun en direct**. Un code ne peut être utilisé **qu'une seule fois, par un seul élève**.
 
+- **QR code sur chaque ticket** : on le prend en photo (ou on le scanne avec le bouton *Scanner* de l'appli) et le ticket est validé tout seul. Déjà pris par quelqu'un d'autre ? Grand écran « Trop tard ! » (sans dire qui l'a). Voir « QR codes des tickets ».
 - Mobile d'abord, très coloré, animé : à chaque code validé, une carte se retourne et révèle le **type de cachette**, les **points** montent en rebondissant, confettis, nouvelle place au classement.
 - **Aucune progression perdue** : tout est enregistré côté serveur. Recharger, fermer la page, vider le cache ou changer de téléphone ne fait rien perdre (voir « Appareils »).
 - Prévu pour ~100 élèves en même temps (testé avec 150, voir « Tests »).
@@ -126,6 +127,24 @@ Pour refaire les feuilles avec une autre adresse **sans changer les codes** : `-
 
 > ⚠️ Ces fichiers contiennent les **vrais codes** : ne les commitez pas (le dossier est ignoré par git), ne les envoyez pas à n'importe qui.
 
+## QR codes des tickets
+
+Chaque ticket porte un QR code qui contient `https://chakaloneal.github.io/chasse-relais/?c=CODE`.
+
+- **Pris en photo** avec l'appareil photo du téléphone : la **page relais** (adresse fixe, sur GitHub Pages) lit l'adresse
+  du jour dans son fichier `adresse.txt` et ouvre la chasse avec le code. Élève inscrit : le ticket est validé tout de suite.
+  Pas encore inscrit : il s'inscrit (le ticket est rappelé en haut du formulaire), puis le ticket est validé juste après.
+- **Scanné dans l'appli** (bouton *Scanner le QR code*) : la caméra s'ouvre dans la page, rien à configurer, fonctionne
+  quelle que soit l'adresse du jour. Il faut une adresse `https` (le tunnel ; pas le repli « réseau local » en `http`).
+- **Déjà validé par un autre** : écran « Trop tard ! » avec le tampon « DÉJÀ PRIS » et depuis quand, sans dire par qui.
+
+Pourquoi une page relais : l'adresse du site (`xxx.trycloudflare.com`) change à **chaque lancement**, un QR imprimé ne
+peut donc pas la contenir. **Mise en place une seule fois** et **mise à jour le jour J** : voir [`relais/LISEZMOI.md`](relais/LISEZMOI.md).
+Le lanceur affiche l'adresse à coller dans `adresse.txt` (avec le lien direct) et vérifie toutes les 30 s que la page relais pointe au bon endroit.
+
+> ⚠️ Le compte `ChakalONeal` et le dépôt `chasse-relais` sont imprimés dans les QR codes : ne pas les renommer avant la fin de la chasse.
+> Tickets sans QR code : `--sans-qr`. Autre page relais : `--qr-base https://…/` (et `RELAY` dans `server/config.js`).
+
 ## Appareils et reconnexion
 
 - À l'inscription, le téléphone reçoit un **jeton d'appareil** secret, gardé **deux fois** : dans le navigateur (`localStorage`) et dans un **cookie** valable un an. Perdre l'un des deux ne déconnecte pas.
@@ -136,6 +155,7 @@ Pour refaire les feuilles avec une autre adresse **sans changer les codes** : `-
 
 ## Le jour J
 
+- Au lancement, mets à jour la **page relais des QR codes** si le lanceur le demande (« QR CODES DES TICKETS — À FAIRE MAINTENANT », 1 minute, voir [`relais/LISEZMOI.md`](relais/LISEZMOI.md)).
 - Garde l'onglet **Admin → Aperçu** ouvert : joueurs, appareils, papiers trouvés, points distribués.
 - **Validation erronée** (un élève a saisi le code d'un autre, triche…) : **Papiers → Libérer** retire les points et rend le code utilisable.
 - **Profil de test / farces** : **Joueurs → Supprimer** (ses papiers redeviennent disponibles). Les noms sont affichés tels que saisis : surveille le classement.

@@ -3,6 +3,7 @@
 // Tous les designs gardent le même format — 63 × 38 mm, 21 tickets par A4, trait de coupe en pointillés —
 // pour que le découpage soit identique quel que soit le design choisi.
 // Aucun design ne colore les tickets selon le niveau : sur la version « sans légende », rien ne trahit la cachette.
+// Avec un QR code (t.qr : un <svg>), chaque design lui réserve une colonne à droite (classe « has-qr »).
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -20,7 +21,13 @@ html, body { margin: 0; background: #fff; color: #000; font-family: 'Bricolage G
 .meta { margin: 0 0 1.5mm; font-size: 7pt; color: #555; }
 .sheet { display: grid; grid-template-columns: repeat(3, 63mm); justify-content: start; }
 .slip { position: relative; width: 63mm; height: 38mm; border: 0.3mm dashed #888; overflow: hidden; break-inside: avoid; }
+.qr { display: block; padding: 1.2mm; border-radius: 1mm; background: #fff; line-height: 0; }
+.qr svg { display: block; width: 100%; height: auto; }
 `;
+
+// Le QR code (.qr, voir BASE_CSS) : modules foncés sur fond blanc, avec une marge (zone calme) pour qu'il se lise bien.
+const qrBox = (t) => (t.qr ? `<div class="qr">${t.qr}</div>` : '');
+const hasQr = (t) => (t.qr ? ' has-qr' : '');
 
 const foot = (t) => `${t.legend ? `<span class="legend">${esc(t.legend)}</span>` : ''}<span class="how">${t.how}</span>`;
 
@@ -37,11 +44,17 @@ const classique = {
 .classique .foot { display: grid; gap: 0.5mm; font-size: 6.5pt; font-weight: 600; color: #333; white-space: nowrap; }
 .classique .legend { font-size: 7.5pt; font-weight: 800; color: #000; }
 .classique .how b { color: #000; }
+.classique.has-qr { grid-template-columns: 1fr 19mm; column-gap: 2.5mm; padding: 2.6mm 3mm 2.4mm 3.5mm; }
+.classique.has-qr .top { grid-column: 1; display: grid; justify-items: start; gap: 1.2mm; font-size: 7pt; }
+.classique.has-qr .pts { font-size: 11pt; }
+.classique.has-qr .code { grid-column: 1; font-size: 14pt; letter-spacing: 0.05em; text-align: left; }
+.classique.has-qr .foot { grid-column: 1; }
+.classique.has-qr .qr { grid-column: 2; grid-row: 1 / -1; align-self: center; padding: 0.8mm; border: 0.3mm solid #000; }
 `,
-  slip: (t) => `<div class="classique">
+  slip: (t) => `<div class="classique${hasQr(t)}">
       <div class="top"><span>Chasse au CFA</span><span class="pts">${t.points} pts</span></div>
       <div class="code">${t.code}</div>
-      <div class="foot">${foot(t)}</div>
+      <div class="foot">${foot(t)}</div>${qrBox(t)}
     </div>`,
 };
 
@@ -67,12 +80,18 @@ const sticker = {
   font-family: ${MONO}; font-size: 15.5pt; font-weight: 800; letter-spacing: 0.06em; }
 .sticker .foot { display: grid; gap: 0.3mm; font-size: 6.3pt; font-weight: 700; white-space: nowrap; }
 .sticker .legend { font-size: 7pt; font-weight: 800; }
+.sticker.has-qr { grid-template-columns: 1fr 19mm; column-gap: 1.6mm; }
+.sticker.has-qr .top, .sticker.has-qr .code, .sticker.has-qr .foot { grid-column: 1; }
+.sticker.has-qr .badge { width: 12mm; height: 12mm; }
+.sticker.has-qr .badge strong { font-size: 12.5pt; }
+.sticker.has-qr .code { padding: 0.7mm 1.5mm; font-size: 12.5pt; letter-spacing: 0.03em; }
+.sticker.has-qr .qr { grid-column: 2; grid-row: 1 / -1; align-self: end; padding: 1.1mm; border: 0.5mm solid #1b0b4b; border-radius: 1.6mm; color: #1b0b4b; }
 `,
-  slip: (t) => `<div class="sticker" style="background:${STICKER_COLORS[t.index % STICKER_COLORS.length]}">
+  slip: (t) => `<div class="sticker${hasQr(t)}" style="background:${STICKER_COLORS[t.index % STICKER_COLORS.length]}">
       <div class="top">${LOUPE}<span>Chasse au <b>CFA</b></span></div>
       <div class="badge"><strong>${t.points}</strong><small>pts</small></div>
       <div class="code">${t.code}</div>
-      <div class="foot">${foot(t)}</div>
+      <div class="foot">${foot(t)}</div>${qrBox(t)}
     </div>`,
 };
 
@@ -102,12 +121,21 @@ const tresor = {
 .tresor .foot { position: relative; display: grid; gap: 0.3mm; padding-left: 10.5mm; font-size: 6.3pt; font-style: italic; white-space: nowrap; }
 .tresor .legend { font-style: normal; font-weight: 800; font-size: 6.8pt; }
 .tresor .how b { font-style: normal; }
+.tresor.has-qr { grid-template-columns: 1fr 17mm; column-gap: 2mm; }
+.tresor.has-qr .compass { display: none; }
+.tresor.has-qr .top, .tresor.has-qr .code, .tresor.has-qr .foot { grid-column: 1; }
+.tresor.has-qr .top { padding-right: 0; }
+.tresor.has-qr .seal { width: 11.5mm; height: 11.5mm; top: 1.2mm; right: 3.6mm; }
+.tresor.has-qr .seal strong { font-size: 11.5pt; }
+.tresor.has-qr .code { justify-self: start; font-size: 13pt; letter-spacing: 0.06em; }
+.tresor.has-qr .foot { padding-left: 0; }
+.tresor.has-qr .qr { grid-column: 2; grid-row: 1 / -1; align-self: end; padding: 1mm; border: 0.35mm solid #6b4423; background: #fffdf6; color: #2e1a08; }
 `,
-  slip: (t) => `<div class="tresor">${COMPASS}
+  slip: (t) => `<div class="tresor${hasQr(t)}">${COMPASS}
       <div class="top"><em>✕</em>Trésor caché<span>Chasse au CFA</span></div>
       <div class="seal"><strong>${t.points}</strong><small>pièces</small></div>
       <div class="code">${t.code}</div>
-      <div class="foot">${foot(t)}</div>
+      <div class="foot">${foot(t)}</div>${qrBox(t)}
     </div>`,
 };
 
@@ -136,15 +164,29 @@ const ticketOr = {
 .ticket-or .stub small { font-size: 5.2pt; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
 .ticket-or .stub strong { font-size: 17pt; font-weight: 800; }
 .ticket-or .stub .num { margin-top: 1.2mm; font-family: ${MONO}; font-size: 5.6pt; font-weight: 700; opacity: 0.8; }
+.ticket-or.has-qr { grid-template-columns: 1fr 21mm; }
+.ticket-or.has-qr .main { grid-template-rows: auto 1fr auto auto; padding: 2.4mm 1.6mm 2mm 3mm; }
+.ticket-or.has-qr .top { font-size: 8pt; letter-spacing: 0.1em; }
+.ticket-or.has-qr .code { font-size: 13pt; letter-spacing: 0.04em; }
+.ticket-or.has-qr .value { margin-bottom: 0.6mm; font-size: 7pt; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.ticket-or.has-qr .value strong { font-size: 13pt; letter-spacing: 0; }
+.ticket-or.has-qr .stub { gap: 0.8mm; padding: 0 0.6mm 0 1mm; }
+.ticket-or.has-qr .stub .num { margin-top: 0; }
+.ticket-or.has-qr .qr { width: 17mm; padding: 1mm; background: #fffdf2; color: #2a1a00; box-shadow: 0 0 0 0.3mm #8a5d06; }
 `,
-  slip: (t) => `<div class="ticket-or">
+  slip: (t) => {
+    const num = `<span class="num">N° ${String(t.serial).padStart(2, '0')}/${t.total}</span>`;
+    // Avec QR code : le QR prend le talon, la valeur passe sur le billet.
+    const stub = t.qr ? `<small>Scanne-moi</small>${qrBox(t)}${num}` : `<small>Valeur</small><strong>${t.points}</strong><small>points</small>${num}`;
+    return `<div class="ticket-or${hasQr(t)}">
       <div class="main">
         <div class="top">★ Ticket d’or ★<span>Chasse au CFA</span></div>
-        <div class="code">${t.code}</div>
+        <div class="code">${t.code}</div>${t.qr ? `\n        <div class="value"><strong>${t.points}</strong> points</div>` : ''}
         <div class="foot">${foot(t)}</div>
       </div>
-      <div class="stub"><small>Valeur</small><strong>${t.points}</strong><small>points</small><span class="num">N° ${String(t.serial).padStart(2, '0')}/${t.total}</span></div>
-    </div>`,
+      <div class="stub">${stub}</div>
+    </div>`;
+  },
 };
 
 export const DESIGNS = Object.freeze([classique, sticker, tresor, ticketOr]);

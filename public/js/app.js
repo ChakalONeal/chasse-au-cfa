@@ -1,7 +1,10 @@
 import { api, session } from './api.js';
 import { $, h } from './dom.js';
 import { startLive } from './live.js';
+import { showOops } from './oops.js';
 import { showReveal } from './reveal.js';
+import { openScanner } from './scan.js';
+import { codeFromText, prettyCode } from './ticket.js';
 import { toast } from './toast.js';
 import { livePill, logo } from './ui.js';
 import { createBoard } from './views/board.js';
@@ -27,6 +30,43 @@ let lastFeedId = null;
 let guard = null; // protège l'affichage des points juste après une validation (voir syncMe)
 let lastMeRefresh = 0;
 let offlineTimer = 0;
+
+/* ------------------------------------------------------------------ */
+/* Ticket arrivé par un lien (QR code pris en photo)                    */
+/* ------------------------------------------------------------------ */
+
+// « …/?c=K7Q2M9XP » : la page relais des QR codes nous envoie le code du ticket. On le garde (sessionStorage : survit à
+// l'inscription et à un rechargement) et on nettoie l'adresse, pour qu'un rechargement ne le revalide pas.
+const PENDING_KEY = 'cfa.pendingTicket';
+const pending = {
+  get() {
+    try {
+      return sessionStorage.getItem(PENDING_KEY);
+    } catch {
+      return pendingMemory;
+    }
+  },
+  set(code) {
+    pendingMemory = code;
+    try {
+      if (code) sessionStorage.setItem(PENDING_KEY, code);
+      else sessionStorage.removeItem(PENDING_KEY);
+    } catch {
+      /* stockage bloqué : la variable suffit pour cette page */
+    }
+  },
+};
+let pendingMemory = null;
+{
+  const params = new URLSearchParams(location.search);
+  if (params.has('c')) {
+    const code = codeFromText(params.get('c'));
+    if (code) pending.set(code);
+    params.delete('c');
+    const rest = params.toString();
+    history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Rendu                                                               */
@@ -215,8 +255,12 @@ async function logout() {
 
 function showWelcome({ notice = '' } = {}) {
   beginScreen();
+  const ticket = pending.get();
+  const ticketLine = ticket ? `📸 Ticket ${prettyCode(ticket)} scanné ! Inscris-toi (ou retrouve ton profil) : il sera validé juste après.` : '';
   const welcome = createWelcome({
-    notice,
+    // Un appareil « oublié » reste sur « retrouver mon profil » ; sinon, un ticket scanné ouvre l'inscription.
+    notice: [notice, ticketLine].filter(Boolean).join(' '),
+    mode: notice ? 'reconnect' : 'register',
     onAuth,
     onShowBoard: showPublicBoard,
   });
@@ -286,7 +330,7 @@ const TABS = [
 function showApp() {
   beginScreen();
   const topPill = makePill();
-  const home = createHome({ onClaim: claim });
+  const home = createHome({ onClaim: claim, onScan: scanTicket });
   const board = createBoard();
   const profile = createProfile({ onLogout: logout });
 
@@ -341,6 +385,7 @@ function showApp() {
     },
   });
   setTab(state.tab);
+  runPendingTicket();
 }
 
 /* ------------------------------------------------------------------ */
@@ -349,8 +394,16 @@ function showApp() {
 
 async function claim(code) {
   const before = { points: state.me.player.points, rank: state.me.player.rank };
-  // Rejouable sans risque : côté serveur, valider deux fois SON propre code ne rapporte rien de plus.
-  const result = await api('/api/claim', { method: 'POST', body: { code }, retries: 2 });
+  let result;
+  try {
+    // Rejouable sans risque : côté serveur, valider deux fois SON propre code ne rapporte rien de plus.
+    result = await api('/api/claim', { method: 'POST', body: { code }, retries: 2 });
+  } catch (err) {
+    if (err.code !== 'already_claimed') throw err;
+    // Pris par quelqu'un d'autre : grand écran « Trop tard ! » plutôt qu'une petite ligne rouge.
+    await showOops({ kind: 'taken', code, at: err.data?.at ?? null });
+    return;
+  }
   // Si une tentative précédente a réussi sans que la réponse nous parvienne, c'est le retry qui répond « déjà à toi » :
   // l'élève n'a jamais vu l'animation, donc on la lui montre.
   const neverSeen = result.alreadyMine && result._attempts > 1;
@@ -366,6 +419,36 @@ async function claim(code) {
 
   await showReveal({ result, before });
   refreshMe(); // récupère la liste complète de mes trouvailles
+}
+
+/** Valide un ticket scanné (caméra de l'appli ou lien du QR code) : ici, pas de formulaire pour afficher l'erreur. */
+async function claimTicket(code) {
+  try {
+    await claim(code);
+  } catch (err) {
+    if (err.code === 'unknown_code') await showOops({ kind: 'unknown', code });
+    else toast({ emoji: '⚠️', text: err.message, tone: 'bad', ms: 5000 });
+  }
+}
+
+let scanning = false;
+async function scanTicket() {
+  if (scanning) return;
+  scanning = true;
+  try {
+    const code = await openScanner();
+    if (code) await claimTicket(code);
+    else document.getElementById('code')?.focus(); // « Taper le code » / fermé : on passe à la saisie
+  } finally {
+    scanning = false;
+  }
+}
+
+function runPendingTicket() {
+  const code = pending.get();
+  if (!code || !state.me) return;
+  pending.set(null); // une seule tentative : un rechargement ne relance pas la validation
+  claimTicket(code);
 }
 
 /* ------------------------------------------------------------------ */

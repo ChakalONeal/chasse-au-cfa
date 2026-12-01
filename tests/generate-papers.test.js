@@ -11,7 +11,7 @@ const run = (...args) => execFileSync(process.execPath, [SCRIPT, '--no-pdf', ...
 
 test('generate-papers : produit une liste valide, des feuilles de 80 tickets et une liste maître', () => {
   const out = path.join(tempDir('cfa-gen-'), 'papiers');
-  const log = run('--out', out, '--url', 'https://chasse.exemple.fr/');
+  const log = run('--out', out, '--url', 'https://chasse.exemple.fr/', '--sans-qr');
 
   const seed = fs.readFileSync(path.join(out, 'papiers-seed.txt'), 'utf8');
   const papers = parseSeed(seed); // valide : 80 papiers, répartition exacte, codes uniques
@@ -57,7 +57,7 @@ test('generate-papers --seed : refaire les feuilles ne change PAS les codes (mê
   const first = path.join(dir, 'a');
   const second = path.join(dir, 'b');
   run('--out', first);
-  run('--out', second, '--seed', path.join(first, 'papiers-seed.txt'), '--url', 'nouvelle-adresse.fr');
+  run('--out', second, '--seed', path.join(first, 'papiers-seed.txt'), '--url', 'nouvelle-adresse.fr', '--sans-qr');
   const seedA = fs.readFileSync(path.join(first, 'papiers-seed.txt'), 'utf8');
   const seedB = fs.readFileSync(path.join(second, 'papiers-seed.txt'), 'utf8');
   assert.equal(fingerprint(parseSeed(seedA)), fingerprint(parseSeed(seedB)));
@@ -93,7 +93,7 @@ test('generate-papers : le numéro du ticket d’or ne trahit ni l’école ni l
   for (const p of papers) {
     const serial = String(sorted.indexOf(p.code) + 1).padStart(2, '0');
     const at = html.indexOf(`${p.code.slice(0, 4)}-${p.code.slice(4)}`);
-    assert.ok(html.slice(at, at + 600).includes(`N° ${serial}/80`), 'numéro = rang alphabétique du code (aléatoire)');
+    assert.ok(html.slice(at, html.indexOf('class="slip"', at)).includes(`N° ${serial}/80`), 'numéro = rang alphabétique du code (aléatoire)');
   }
 });
 
