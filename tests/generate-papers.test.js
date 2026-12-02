@@ -88,6 +88,16 @@ test('generate-papers : design « cadeau », une couleur par nombre de points', 
   assert.equal(new Set(colorOf.values()).size, 8, '8 couleurs différentes');
 });
 
+test('generate-papers --format a3 : feuilles A3, tickets agrandis, mêmes codes', () => {
+  const out = path.join(tempDir('cfa-gen-'), 'papiers');
+  run('--out', out, '--design', 'cadeau', '--format', 'a3');
+  const html = fs.readFileSync(path.join(out, 'tickets-cadeau-sans-legende-a3.html'), 'utf8');
+  assert.match(html, /@page \{ size: A3/);
+  assert.equal((html.match(/class="slip"/g) ?? []).length, 80);
+  for (const p of parseSeed(fs.readFileSync(path.join(out, 'papiers-seed.txt'), 'utf8'))) assert.ok(html.includes(`${p.code.slice(0, 4)}-${p.code.slice(4)}`));
+  assert.throws(() => run('--out', out, '--format', 'a5'), (err) => /--format doit être a4 ou a3/.test(String(err.stderr)));
+});
+
 test('generate-papers : une nouvelle génération efface les anciennes feuilles (codes périmés)', () => {
   const out = path.join(tempDir('cfa-gen-'), 'papiers');
   run('--out', out);

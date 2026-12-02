@@ -22,9 +22,9 @@ Trois outils, à lancer **sur le PC qui fera tourner la chasse** (double-clic, `
 
 **2. Une page d'essai à l'imprimante**
 
-- [ ] Imprimer **une seule page** de `tickets-cadeau-sans-legende.pdf` à **100 %** (pas « ajuster à la page »), en couleur,
+- [ ] Imprimer **une seule page** de `tickets-cadeau-sans-legende-a3.pdf` (A3) à **100 %** (pas « ajuster à la page »), en couleur,
   « graphiques d'arrière-plan » cochés.
-- [ ] Mesurer un ticket : **63 × 38 mm**. Les couleurs sont là, le QR code est net (pas baveux, pas grisé).
+- [ ] Mesurer un ticket : **89 × 54 mm** en A3 (63 × 38 mm en A4). Les couleurs sont là, le QR code est net (pas baveux, pas grisé).
 - [ ] Prendre ce ticket en photo avec un téléphone : un lien `chakaloneal.github.io/chasse-au-cfa/?c=…` s'affiche.
 
 **3. Répétition générale — à l'école, avec le PC et le réseau du jour J**

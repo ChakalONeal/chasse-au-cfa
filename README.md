@@ -125,7 +125,7 @@ Le dossier `papiers/` contient :
 Cinq designs, **tous avec les mêmes codes** (n'en imprimez qu'un) : `classique` (noir et blanc, économe en encre), `sticker` (couleurs de l'appli),
 `tresor` (carte au trésor, parchemin et sceau de cire), `ticket-or` (billet doré avec talon),
 `cadeau` (paquet cadeau avec nœud et ruban, **une couleur par nombre de points** : 10 vert menthe, 15 bleu ciel, 20 vert pomme, 30 orange, 45 rose, 55 violet, 60 rouge, 85 or). Même format partout (63 × 38 mm, 21 par A4).
-Aucun design ne colore les tickets selon le niveau (le design `cadeau` colore selon les points, déjà imprimés sur le ticket). `--design sticker` (ou `--design sticker,tresor`) ne produit que ceux-là.
+Aucun design ne colore les tickets selon le niveau (le design `cadeau` colore selon les points, déjà imprimés sur le ticket). `--design sticker` (ou `--design sticker,tresor`) ne produit que ceux-là. **`--format a3`** : feuilles A3, tickets agrandis ×1,41 (89 × 54 mm, QR ≈ 29 mm), fichiers `…-a3.pdf`.
 
 **Pour que le site utilise exactement ces codes :**
 

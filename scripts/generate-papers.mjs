@@ -1,12 +1,13 @@
 // Génère les tickets de la chasse À L'AVANCE : codes, feuilles à imprimer (PDF), liste maître.
 //
-//   node scripts/generate-papers.mjs --out ./papiers [--url chasse.exemple.fr] [--seed fichier.txt] [--design sticker] [--sans-qr] [--no-pdf]
+//   node scripts/generate-papers.mjs --out ./papiers [--url chasse.exemple.fr] [--seed fichier.txt] [--design sticker] [--sans-qr] [--format a3] [--no-pdf]
 //
 // Produit dans le dossier --out (un jeu de feuilles par design, TOUS avec les mêmes codes) :
 //   papiers-seed.txt                              UNE ligne à coller dans la variable PAPERS_SEED de l'hébergeur
 //   tickets-<design>-avec-legende.pdf / .html     80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chaque ticket
 //   tickets-<design>-sans-legende.pdf / .html     les mêmes sans la légende (les élèves ne voient pas le niveau sur le papier)
 //   apercu-designs.pdf / .html                    tous les designs côte à côte, avec des codes fictifs (sans risque à partager)
+//   --format a3 : feuilles A3, tickets agrandis ×1,41 (89 × 54 mm, 21 par page) ; fichiers « …-a3.pdf ».
 //   liste-maitre.csv                              les 80 papiers (code, école, niveau, points) + une colonne « emplacement » à remplir
 //
 // Designs (--design, plusieurs séparés par des virgules ; par défaut : tous) : classique, sticker, tresor, ticket-or, cadeau.
@@ -32,12 +33,20 @@ const opt = (name) => {
 const flag = (name) => args.includes(`--${name}`);
 
 if (flag('help') || flag('h')) {
-  console.log('Usage : node scripts/generate-papers.mjs --out <dossier> [--url <adresse>] [--seed <fichier>] [--design <noms>] [--qr-base <adresse> | --sans-qr] [--no-pdf]');
+  console.log('Usage : node scripts/generate-papers.mjs --out <dossier> [--url <adresse>] [--seed <fichier>] [--design <noms>] [--qr-base <adresse> | --sans-qr] [--format a4|a3] [--no-pdf]');
   console.log(`Designs : ${DESIGNS.map((d) => d.key).join(', ')} (par défaut : tous)`);
   process.exit(0);
 }
 
 const withQr = !flag('sans-qr');
+// Format du papier. A3 = agrandissement exact du A4 (×√2) : mêmes feuilles, tickets 89 × 54 mm, QR ≈ 29 mm.
+const FORMAT = (opt('format') ?? 'a4').toLowerCase();
+if (!['a4', 'a3'].includes(FORMAT)) {
+  console.error(`✗ --format doit être a4 ou a3 (reçu « ${opt('format')} »).`);
+  process.exit(1);
+}
+const A3_CSS = FORMAT === 'a3' ? '@page { size: A3; margin: 9mm; } .sheet { zoom: 1.41421; }' : '';
+const suffix = FORMAT === 'a3' ? '-a3' : '';
 const qrBase = opt('qr-base') ?? RELAY.url;
 if (withQr && !/^https:\/\/[^\s?#]+\/$/.test(qrBase)) {
   console.error(`✗ --qr-base doit être une adresse https qui se termine par « / » (reçu « ${qrBase} »).`);
@@ -91,7 +100,7 @@ const how = withQr ? 'Scanne le QR code !' : url ? `<b>${escapeHtml(url)}</b>` :
 const qrFor = (code) => (withQr ? qrSvg(ticketLink(code, qrBase)) : '');
 
 const page = (title, design, body) =>
-  `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${FONT_CSS}${BASE_CSS}${design.css}</style></head><body>${body}</body></html>`;
+  `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${FONT_CSS}${BASE_CSS}${design.css}${A3_CSS}</style></head><body>${body}</body></html>`;
 
 function renderHtml(design, { legend }) {
   const total = papers.length;
@@ -171,7 +180,7 @@ const written = ['papiers-seed.txt', 'liste-maitre.csv'];
 const sheets = []; // [fichier html, nom du pdf]
 for (const design of designs) {
   for (const legend of [true, false]) {
-    const base = `tickets-${design.key}-${legend ? 'avec' : 'sans'}-legende`;
+    const base = `tickets-${design.key}-${legend ? 'avec' : 'sans'}-legende${suffix}`;
     sheets.push([write(`${base}.html`, renderHtml(design, { legend })), `${base}.pdf`]);
     written.push(`${base}.html`);
   }
@@ -195,7 +204,7 @@ async function makePdfs() {
       const page = await browser.newPage();
       await page.setContent(fs.readFileSync(html, 'utf8'), { waitUntil: 'load' });
       await page.evaluate(() => document.fonts.ready);
-      await page.pdf({ path: path.join(outDir, name), format: 'A4', printBackground: true, preferCSSPageSize: true });
+      await page.pdf({ path: path.join(outDir, name), format: FORMAT === 'a3' ? 'A3' : 'A4', printBackground: true, preferCSSPageSize: true });
       fs.chmodSync(path.join(outDir, name), 0o600);
       written.push(name);
       await page.close();

@@ -106,7 +106,7 @@ if (!seedFile) {
 if (papers) {
   const byCode = new Map(papers.map((p) => [formatCode(p.code), p]));
   const dir = path.resolve(opt('papiers') ?? path.join(ROOT, 'papiers'));
-  const sheets = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^tickets-.+-(avec|sans)-legende\.html$/.test(f)) : [];
+  const sheets = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^tickets-.+-(avec|sans)-legende(-a3)?\.html$/.test(f)) : [];
   if (sheets.length === 0) warn('Aucune feuille de tickets trouvée dans papiers/ : impossible de vérifier ce qui est imprimé', 'gardez les fichiers tickets-*.html et .pdf produits avec les tickets, à côté de papiers-seed.txt');
   for (const name of sheets.sort()) {
     const html = fs.readFileSync(path.join(dir, name), 'utf8');
