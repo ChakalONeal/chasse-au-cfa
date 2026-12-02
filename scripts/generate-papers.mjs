@@ -6,10 +6,10 @@
 //   papiers-seed.txt                              UNE ligne à coller dans la variable PAPERS_SEED de l'hébergeur
 //   tickets-<design>-avec-legende.pdf / .html     80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chaque ticket
 //   tickets-<design>-sans-legende.pdf / .html     les mêmes sans la légende (les élèves ne voient pas le niveau sur le papier)
-//   apercu-designs.pdf / .html                    les 4 designs côte à côte, avec des codes fictifs (sans risque à partager)
+//   apercu-designs.pdf / .html                    tous les designs côte à côte, avec des codes fictifs (sans risque à partager)
 //   liste-maitre.csv                              les 80 papiers (code, école, niveau, points) + une colonne « emplacement » à remplir
 //
-// Designs (--design, plusieurs séparés par des virgules ; par défaut : tous) : classique, sticker, tresor, ticket-or.
+// Designs (--design, plusieurs séparés par des virgules ; par défaut : tous) : classique, sticker, tresor, ticket-or, cadeau.
 //
 // QR code : chaque ticket porte un QR code « page relais + code » (RELAY dans server/config.js, ou --qr-base <adresse>).
 // Pris en photo, il ouvre la chasse et valide le ticket ; le scanner de l'appli le lit aussi. --sans-qr : tickets sans QR.
@@ -144,7 +144,9 @@ function renderPreview() {
   ];
   const css = DESIGNS.map((d) => d.css).join('');
   const rows = DESIGNS.map((d) => {
-    const slips = samples
+    // Le design « cadeau » change de couleur avec les points : on montre ses 8 couleurs.
+    const list = d.key === 'cadeau' ? [10, 15, 20, 30, 45, 55, 60, 85].map((points, i) => ({ ...samples[i % samples.length], points })) : samples;
+    const slips = list
       .map((s, index) => `<div class="slip">${d.slip({ ...s, how, qr: withQr ? qrSvg(ticketLink(s.code.replace('-', ''), qrBase)) : '', index, serial: index + 1, total: papers.length })}</div>`)
       .join('');
     return `<section class="row"><h2>${escapeHtml(d.name)} <small>— ${escapeHtml(d.description)}</small></h2><div class="sheet">${slips}</div></section>`;
@@ -152,7 +154,7 @@ function renderPreview() {
   const extra = `.row { margin-bottom: 7mm; } h2 { margin: 0 0 2mm; font-size: 12pt; } h2 small { font-weight: 500; font-size: 8.5pt; color: #555; }
 h1 { font-size: 16pt; margin: 0 0 1mm; } .intro { margin: 0 0 6mm; font-size: 9pt; color: #555; }`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Chasse au CFA — aperçu des designs</title><style>${FONT_CSS}${BASE_CSS}${css}${extra}</style></head><body>
-<h1>Chasse au CFA — 4 designs de tickets</h1><p class="intro">Codes fictifs (exemples). Taille réelle : 63 × 38 mm, 21 tickets par A4.</p>${rows}</body></html>`;
+<h1>Chasse au CFA — ${DESIGNS.length} designs de tickets</h1><p class="intro">Codes fictifs (exemples). Taille réelle : 63 × 38 mm, 21 tickets par A4.</p>${rows}</body></html>`;
 }
 
 function renderCsv() {

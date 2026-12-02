@@ -72,14 +72,14 @@ function qrFrame(text) {
 }
 
 describe('QR codes des tickets', () => {
-  test('les QR imprimés (4 designs) se lisent et mènent à la page relais avec le bon code', T, async () => {
+  test('les QR imprimés (5 designs) se lisent et mènent à la page relais avec le bon code', T, async () => {
     const out = path.join(tempDir('cfa-qr-'), 'papiers');
     execFileSync(process.execPath, [path.join(import.meta.dirname, '..', '..', 'scripts', 'generate-papers.mjs'), '--out', out, '--no-pdf'], { stdio: 'ignore' });
     const papers = parseSeed(fs.readFileSync(path.join(out, 'papiers-seed.txt'), 'utf8'));
     const expected = new Set(papers.map((p) => ticketLink(p.code)));
     const page = await browser.newPage({ deviceScaleFactor: 2 });
     try {
-      for (const design of ['classique', 'sticker', 'tresor', 'ticket-or']) {
+      for (const design of ['classique', 'sticker', 'tresor', 'ticket-or', 'cadeau']) {
         await page.setContent(fs.readFileSync(path.join(out, `tickets-${design}-sans-legende.html`), 'utf8'));
         // ~200 dpi : la résolution d'une photo de ticket prise par un téléphone, en plus petit.
         await page.emulateMedia({ media: 'print' });

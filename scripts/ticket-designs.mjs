@@ -189,5 +189,73 @@ const ticketOr = {
   },
 };
 
-export const DESIGNS = Object.freeze([classique, sticker, tresor, ticketOr]);
+/* ---------------------------------------------------------------- 5. Cadeau */
+// Un paquet cadeau : nœud, couvercle, ruban vertical. Une couleur par nombre de points (le nombre est de toute façon
+// imprimé sur le ticket : la couleur ne révèle rien de plus). Valeur inconnue → gris neutre.
+export const GIFT_COLORS = Object.freeze({
+  10: { name: 'Vert menthe', box: '#9af3d0', lid: '#2ee6a6', ribbon: '#ff3d9a' },
+  15: { name: 'Bleu ciel', box: '#8fe6ff', lid: '#19d3ff', ribbon: '#ffd60a' },
+  20: { name: 'Vert pomme', box: '#dcff9c', lid: '#b8ff3c', ribbon: '#6a3dff' },
+  30: { name: 'Orange', box: '#ffc285', lid: '#ff8a1f', ribbon: '#19d3ff' },
+  45: { name: 'Rose', box: '#ffa3cf', lid: '#ff3d9a', ribbon: '#ffd60a' },
+  55: { name: 'Violet', box: '#c3b0ff', lid: '#6a3dff', ribbon: '#b8ff3c', lidInk: '#ffffff' },
+  60: { name: 'Rouge', box: '#ffa3a3', lid: '#ff4545', ribbon: '#ffd60a', lidInk: '#ffffff' },
+  85: { name: 'Or', box: '#ffe98a', lid: '#f2b705', ribbon: '#e0115f' },
+});
+const GIFT_DEFAULT = { box: '#e6e1f5', lid: '#b9b0d9', ribbon: '#ff3d9a' };
+const giftBow = (ribbon) => `<svg class="bow" viewBox="0 0 64 30" aria-hidden="true"><g stroke="#1b0b4b" stroke-width="2.4" stroke-linejoin="round">
+  <path d="M30 22 C 20 30, 4 28, 3 17 C 2 6, 18 4, 30 18 Z" fill="${ribbon}"/>
+  <path d="M34 22 C 44 30, 60 28, 61 17 C 62 6, 46 4, 34 18 Z" fill="${ribbon}"/>
+  <path d="M11 15 C 15 12, 22 14, 28 19 M53 15 C 49 12, 42 14, 36 19" fill="none" stroke-width="1.6" opacity="0.55"/>
+  <rect x="26" y="15" width="12" height="11" rx="3" fill="${ribbon}"/></g></svg>`;
+const sparkle = (variant) => `<svg class="sparkle sparkle--${variant}" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 L12.4 7.6 L20 10 L12.4 12.4 L10 20 L7.6 12.4 L0 10 L7.6 7.6 Z" fill="#fff" stroke="#1b0b4b" stroke-width="1.2"/></svg>`;
+const cadeau = {
+  key: 'cadeau',
+  name: 'Cadeau',
+  description: 'Un paquet cadeau avec nœud et ruban, une couleur par nombre de points. Ambiance fêtes !',
+  css: `
+.cadeau { position: absolute; inset: 1.2mm 1.6mm 1.9mm 1.4mm; display: grid; grid-template-columns: 1fr 4.6mm 21mm;
+  grid-template-rows: 6.2mm 6mm 1fr; color: #1b0b4b; }
+.cadeau .bow { grid-column: 2; grid-row: 1 / 3; justify-self: center; align-self: start; z-index: 3; width: 18mm; height: 8.4mm; margin-top: -0.4mm; }
+.cadeau .lid { grid-column: 1 / -1; grid-row: 2; z-index: 1; border: 0.6mm solid #1b0b4b; border-radius: 1.4mm; background: var(--lid);
+  box-shadow: 0 0.7mm 0 rgba(27, 11, 75, 0.35); }
+.cadeau .box { grid-column: 1 / -1; grid-row: 3; margin: -0.2mm 1.3mm 0; border: 0.6mm solid #1b0b4b; border-top: 0; border-radius: 0 0 1.4mm 1.4mm;
+  background: var(--box); box-shadow: 1mm 1mm 0 #1b0b4b; }
+.cadeau .ribbon { grid-column: 2; grid-row: 2 / -1; z-index: 2; margin-bottom: 0.6mm; border-inline: 0.5mm solid #1b0b4b; background: var(--ribbon); }
+.cadeau .brand, .cadeau .scan { grid-row: 2; z-index: 2; align-self: center; font-size: 6.6pt; font-weight: 800; letter-spacing: 0.08em;
+  text-transform: uppercase; white-space: nowrap; color: var(--lid-ink); }
+.cadeau .brand { grid-column: 1; padding-left: 2.4mm; }
+.cadeau .scan { grid-column: 3; justify-self: center; font-size: 5.8pt; letter-spacing: 0.12em; }
+.cadeau .content { grid-column: 1; grid-row: 3; z-index: 2; display: grid; align-content: center; gap: 1mm; padding: 0.6mm 1mm 1.2mm 3.2mm; min-width: 0; }
+.cadeau .pts { display: flex; align-items: baseline; gap: 0.8mm; line-height: 0.9; }
+.cadeau .pts strong { font-size: 19pt; font-weight: 800; letter-spacing: -0.02em; }
+.cadeau .pts small { font-size: 8pt; font-weight: 800; text-transform: uppercase; }
+.cadeau .code { justify-self: start; padding: 0.6mm 1.5mm; border: 0.5mm solid #1b0b4b; border-radius: 1.4mm; background: #fff;
+  font-family: ${MONO}; font-size: 12pt; font-weight: 800; letter-spacing: 0.03em; white-space: nowrap; }
+.cadeau .foot { display: grid; gap: 0.2mm; font-size: 6pt; font-weight: 700; white-space: nowrap; }
+.cadeau .legend { font-size: 6.6pt; font-weight: 800; }
+.cadeau .side { grid-column: 3; grid-row: 3; z-index: 2; align-self: center; justify-self: center; margin-right: 1.3mm; }
+.cadeau .qr { width: 17.6mm; padding: 1mm; border: 0.5mm solid #1b0b4b; border-radius: 1.4mm; color: #1b0b4b; }
+.cadeau .side.pts { display: grid; justify-items: center; }
+.cadeau .side.pts strong { font-size: 24pt; }
+.cadeau .sparkle { position: absolute; z-index: 3; width: 3.4mm; height: 3.4mm; }
+.cadeau .sparkle--a { left: 0.4mm; top: 3.2mm; transform: rotate(12deg); }
+.cadeau .sparkle--b { right: 0.2mm; top: 2.4mm; width: 2.6mm; height: 2.6mm; }
+`,
+  slip: (t) => {
+    const c = GIFT_COLORS[t.points] ?? GIFT_DEFAULT;
+    const vars = `--box:${c.box};--lid:${c.lid};--ribbon:${c.ribbon};--lid-ink:${c.lidInk ?? '#1b0b4b'}`;
+    const pts = `<strong>${t.points}</strong><small>pts</small>`;
+    // Avec QR : les points vont dans le paquet à gauche, le QR à droite du ruban. Sans QR : les points prennent sa place.
+    const footer = t.qr ? (t.legend ? `<div class="foot"><span class="legend">${esc(t.legend)}</span></div>` : '') : `<div class="foot">${foot(t)}</div>`;
+    return `<div class="cadeau" style="${vars}">${t.points >= 85 ? sparkle('a') + sparkle('b') : ''}
+      ${giftBow(c.ribbon)}<div class="lid"></div><div class="box"></div><div class="ribbon"></div>
+      <span class="brand">Chasse au CFA</span>${t.qr ? '<span class="scan">Scanne-moi</span>' : ''}
+      <div class="content">${t.qr ? `<div class="pts">${pts}</div>` : ''}<div class="code">${t.code}</div>${footer}</div>
+      ${t.qr ? `<div class="side">${qrBox(t)}</div>` : `<div class="side pts">${pts}</div>`}
+    </div>`;
+  },
+};
+
+export const DESIGNS = Object.freeze([classique, sticker, tresor, ticketOr, cadeau]);
 export const designByKey = (key) => DESIGNS.find((d) => d.key === key);

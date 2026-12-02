@@ -28,7 +28,7 @@ test('generate-papers : produit une liste valide, des feuilles de 80 tickets et 
   assert.ok(withLegend.includes(fingerprint(papers)), "l'empreinte est imprimée sur la feuille");
   for (const p of papers) assert.ok(withLegend.includes(`${p.code.slice(0, 4)}-${p.code.slice(4)}`), `ticket manquant : ${p.code}`);
 
-  for (const design of ['classique', 'sticker', 'tresor', 'ticket-or']) {
+  for (const design of ['classique', 'sticker', 'tresor', 'ticket-or', 'cadeau']) {
     for (const variant of ['avec', 'sans']) {
       const html = fs.readFileSync(path.join(out, `tickets-${design}-${variant}-legende.html`), 'utf8');
       assert.equal((html.match(/class="slip"/g) ?? []).length, 80, `${design} ${variant} légende : 80 tickets`);
@@ -71,6 +71,21 @@ test('generate-papers --design : un seul design, et un design inconnu est refus�
   assert.ok(files.includes('tickets-sticker-avec-legende.html') && files.includes('tickets-sticker-sans-legende.html'));
   assert.ok(!files.some((f) => f.startsWith('tickets-classique')));
   assert.throws(() => run('--out', path.join(dir, 'b'), '--design', 'licorne'), (err) => /Design inconnu/.test(String(err.stderr)));
+});
+
+test('generate-papers : design « cadeau », une couleur par nombre de points', () => {
+  const out = path.join(tempDir('cfa-gen-'), 'papiers');
+  run('--out', out, '--design', 'cadeau');
+  const html = fs.readFileSync(path.join(out, 'tickets-cadeau-sans-legende.html'), 'utf8');
+  const lids = [...html.matchAll(/class="cadeau" style="--box:[^;]+;--lid:(#[0-9a-f]+);[^"]*"[\s\S]*?<strong>(\d+)<\/strong>/g)];
+  assert.equal(lids.length, 80);
+  const colorOf = new Map();
+  for (const [, lid, pts] of lids) {
+    if (colorOf.has(pts)) assert.equal(colorOf.get(pts), lid, `${pts} pts : toujours la même couleur`);
+    colorOf.set(pts, lid);
+  }
+  assert.equal(colorOf.size, 8, '8 valeurs de points');
+  assert.equal(new Set(colorOf.values()).size, 8, '8 couleurs différentes');
 });
 
 test('generate-papers : une nouvelle génération efface les anciennes feuilles (codes périmés)', () => {
