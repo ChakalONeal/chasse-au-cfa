@@ -216,7 +216,7 @@ const cadeau = {
   name: 'Cadeau',
   description: 'Un paquet cadeau avec nœud et ruban, une couleur par nombre de points. Ambiance fêtes !',
   css: `
-.cadeau { position: absolute; inset: 1.2mm 1.6mm 1.9mm 1.4mm; display: grid; grid-template-columns: 1fr 4.6mm 21mm;
+.cadeau { position: absolute; inset: 1.2mm 1.6mm 1.9mm 1.4mm; display: grid; grid-template-columns: 1fr 4mm 24mm;
   grid-template-rows: 6.2mm 6mm 1fr; color: #1b0b4b; }
 .cadeau .bow { grid-column: 2; grid-row: 1 / 3; justify-self: center; align-self: start; z-index: 3; width: 18mm; height: 8.4mm; margin-top: -0.4mm; }
 .cadeau .lid { grid-column: 1 / -1; grid-row: 2; z-index: 1; border: 0.6mm solid #1b0b4b; border-radius: 1.4mm; background: var(--lid);
@@ -228,16 +228,16 @@ const cadeau = {
   text-transform: uppercase; white-space: nowrap; color: var(--lid-ink); }
 .cadeau .brand { grid-column: 1; padding-left: 2.4mm; }
 .cadeau .scan { grid-column: 3; justify-self: center; font-size: 5.8pt; letter-spacing: 0.12em; }
-.cadeau .content { grid-column: 1; grid-row: 3; z-index: 2; display: grid; align-content: center; gap: 1mm; padding: 0.6mm 1mm 1.2mm 3.2mm; min-width: 0; }
+.cadeau .content { grid-column: 1; grid-row: 3; z-index: 2; display: grid; align-content: center; gap: 1mm; padding: 0.6mm 0.8mm 1.2mm 3mm; min-width: 0; }
 .cadeau .pts { display: flex; align-items: baseline; gap: 0.8mm; line-height: 0.9; }
 .cadeau .pts strong { font-size: 19pt; font-weight: 800; letter-spacing: -0.02em; }
 .cadeau .pts small { font-size: 8pt; font-weight: 800; text-transform: uppercase; }
 .cadeau .code { justify-self: start; padding: 0.6mm 1.5mm; border: 0.5mm solid #1b0b4b; border-radius: 1.4mm; background: #fff;
-  font-family: ${MONO}; font-size: 12pt; font-weight: 800; letter-spacing: 0.03em; white-space: nowrap; }
+  font-family: ${MONO}; font-size: 11.5pt; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }
 .cadeau .foot { display: grid; gap: 0.2mm; font-size: 6pt; font-weight: 700; white-space: nowrap; }
 .cadeau .legend { font-size: 6.6pt; font-weight: 800; }
-.cadeau .side { grid-column: 3; grid-row: 3; z-index: 2; align-self: center; justify-self: center; margin-right: 1.3mm; }
-.cadeau .qr { width: 17.6mm; padding: 1mm; border: 0.5mm solid #1b0b4b; border-radius: 1.4mm; color: #1b0b4b; }
+.cadeau .side { grid-column: 3; grid-row: 3; z-index: 2; align-self: center; justify-self: center; margin-right: 1.1mm; }
+.cadeau .qr { width: 20.6mm; padding: 1.5mm; border: 0.4mm solid #1b0b4b; border-radius: 1.4mm; color: #000; }
 .cadeau .side.pts { display: grid; justify-items: center; }
 .cadeau .side.pts strong { font-size: 24pt; }
 .cadeau .sparkle { position: absolute; z-index: 3; width: 3.4mm; height: 3.4mm; }
@@ -276,7 +276,9 @@ export function qrSvg(text) {
       x += run;
     }
   }
-  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+  // Un léger contour de la même couleur (0,04 module de chaque côté) soude les modules voisins : sans lui, les bords
+  // des rectangles adjacents laissent des filets blancs à l'impression et le QR devient difficile à lire.
+  return `<svg viewBox="0 0 ${n} ${n}" aria-hidden="true"><path d="${d}" fill="currentColor" stroke="currentColor" stroke-width="0.08" stroke-linejoin="miter"/></svg>`;
 }
 export const DESIGNS = Object.freeze([classique, sticker, tresor, ticketOr, cadeau]);
 export const designByKey = (key) => DESIGNS.find((d) => d.key === key);

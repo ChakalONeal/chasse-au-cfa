@@ -141,6 +141,13 @@ if (papers) {
     else ok(`${name} : 80 tickets = papiers-seed.txt, bons points${qrNote}`);
     if (!fs.existsSync(pdf)) warn(`${path.basename(pdf)} absent`, 'ouvrez la page .html dans un navigateur et imprimez-la en PDF (100 %, graphiques d’arrière-plan cochés)');
     else if (fs.statSync(pdf).mtimeMs + 60_000 < fs.statSync(path.join(dir, name)).mtimeMs) warn(`${path.basename(pdf)} est plus ancien que ${name}`, 'le PDF ne correspond peut-être plus : régénérez les tickets');
+    else {
+      // Qualité d'impression : une police « Type 3 » ou une image dans le PDF = texte ou QR pixelisés sur papier.
+      const bytes = fs.readFileSync(pdf).toString('latin1');
+      if (bytes.includes('/Type3')) warn(`${path.basename(pdf)} : ancienne version, son texte peut sortir pixelisé à l'impression`, 'régénérez les tickets avec la version actuelle de l’appli (même papiers-seed.txt, mêmes codes)');
+      else if (/\/Subtype\s*\/Image/.test(bytes)) warn(`${path.basename(pdf)} contient des images : elles peuvent sortir floues à l'impression`);
+      else ok(`${path.basename(pdf)} : 100 % vectoriel (texte et QR nets à toute résolution)`);
+    }
   }
 }
 

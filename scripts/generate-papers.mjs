@@ -78,8 +78,14 @@ const bySchool = SCHOOLS.map((school) => ({
 }));
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const font = fs.readFileSync(path.join(root, 'public/fonts/bricolage-grotesque.woff2')).toString('base64');
-const FONT_CSS = `@font-face { font-family: 'Bricolage Grotesque'; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 200 800; }`;
+// Police en versions FIXES (une par graisse, scripts/fonts/) et non la police « variable » de l'appli : dans un PDF,
+// une police variable est enregistrée en « Type 3 », que beaucoup d'imprimantes pixelisent. Ici, du vrai vectoriel.
+const FONT_CSS = [500, 600, 700, 800]
+  .map((w) => {
+    const data = fs.readFileSync(path.join(root, 'scripts', 'fonts', `bricolage-impression-${w}.woff2`)).toString('base64');
+    return `@font-face { font-family: 'Bricolage Grotesque'; src: url(data:font/woff2;base64,${data}) format('woff2'); font-weight: ${w}; }`;
+  })
+  .join('\n');
 const how = withQr ? 'Scanne le QR code !' : url ? `<b>${escapeHtml(url)}</b>` : 'Tape ce code dans l’appli';
 
 const qrFor = (code) => (withQr ? qrSvg(ticketLink(code, qrBase)) : '');
