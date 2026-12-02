@@ -10,6 +10,9 @@ liste-maitre.csv
 # Base de données : contient les VRAIS codes des papiers. Ne jamais la commiter.
 data/
 data-test/
+data-repetition/
+# Rapports de VERIFIER-LA-CHASSE
+verification-*.txt
 tools/
 *.db
 *.db-wal

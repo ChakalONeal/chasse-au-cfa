@@ -5,6 +5,8 @@
 //
 //   node scripts/go.mjs                 la VRAIE chasse (exige papiers-seed.txt : les codes imprimés)
 //   node scripts/go.mjs --test          une chasse d'essai (codes au hasard, données séparées dans data-test/)
+//   node scripts/go.mjs --repetition    la RÉPÉTITION GÉNÉRALE : les vrais codes (tickets imprimés scannables avec de vrais
+//                                       téléphones), mais dans data-repetition/ : la vraie chasse (data/) n'est jamais touchée
 //   options : --sans-tunnel (réseau local uniquement)  --no-open (n'ouvre pas le navigateur)
 //             --data <dossier>  --port <n>  --seed <fichier>
 //
@@ -30,9 +32,10 @@ const opt = (n) => {
 };
 
 const TEST = flag('test');
+const REHEARSAL = !TEST && flag('repetition');
 const USE_TUNNEL = !flag('sans-tunnel');
 const OPEN = !flag('no-open');
-const DATA_DIR = path.resolve(opt('data') ?? path.join(ROOT, TEST ? 'data-test' : 'data'));
+const DATA_DIR = path.resolve(opt('data') ?? path.join(ROOT, TEST ? 'data-test' : REHEARSAL ? 'data-repetition' : 'data'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- affichage ---------- */
@@ -64,7 +67,11 @@ if (major < 22) {
   process.exit(1);
 }
 
-say(`\n${C.m}${C.b}  🔎  CHASSE AU CFA — ${TEST ? 'CHASSE D’ESSAI' : 'LA VRAIE CHASSE'}${C.x}\n`);
+say(`\n${C.m}${C.b}  🔎  CHASSE AU CFA — ${TEST ? 'CHASSE D’ESSAI' : REHEARSAL ? 'RÉPÉTITION GÉNÉRALE (vrais tickets, fausse chasse)' : 'LA VRAIE CHASSE'}${C.x}\n`);
+if (REHEARSAL) {
+  // Données à part : les points de la répétition ne se mélangent jamais à la vraie chasse (data/).
+  say(`  ${C.y}Répétition : données dans ${DATA_DIR} (pour repartir de zéro : supprimez ce dossier). La vraie chasse (data/) n'est pas touchée.${C.x}\n`);
+}
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // Les codes imprimés
@@ -555,7 +562,10 @@ async function shutdown(code = 0) {
     server.kill('SIGTERM');
     await Promise.race([exited, sleep(5000)]);
   }
-  say(code === 0 ? 'Chasse arrêtée. Les données sont conservées : relancez quand vous voulez.' : '');
+  if (code === 0 && REHEARSAL) {
+    say(`Répétition terminée. Le jour J, lancez ${C.b}LANCER-LA-CHASSE${C.x} : il démarre de zéro avec les mêmes codes,
+et il vous redonnera l'adresse à coller dans la page relais des QR codes (sinon ils mèneraient à cette répétition).`);
+  } else say(code === 0 ? 'Chasse arrêtée. Les données sont conservées : relancez quand vous voulez.' : '');
   process.exit(code);
 }
 process.on('SIGINT', () => shutdown(0));

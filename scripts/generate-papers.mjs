@@ -18,11 +18,10 @@
 // Pour refaire les feuilles avec une autre adresse SANS changer les codes : --seed papiers-seed.txt --url nouvelle-adresse
 import fs from 'node:fs';
 import path from 'node:path';
-import QRCode from 'qrcode';
 import { LEVELS, RELAY, SCHOOLS, levelInfo, schoolInfo, ticketLink } from '../server/config.js';
 import { formatCode } from '../server/codes.js';
 import { PapersError, fingerprint, formatSeed, generatePapers, parseSeed } from '../server/papers.js';
-import { BASE_CSS, DESIGNS, designByKey } from './ticket-designs.mjs';
+import { BASE_CSS, DESIGNS, designByKey, qrSvg } from './ticket-designs.mjs';
 
 /* ---------- arguments ---------- */
 const args = process.argv.slice(2);
@@ -83,25 +82,6 @@ const font = fs.readFileSync(path.join(root, 'public/fonts/bricolage-grotesque.w
 const FONT_CSS = `@font-face { font-family: 'Bricolage Grotesque'; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 200 800; }`;
 const how = withQr ? 'Scanne le QR code !' : url ? `<b>${escapeHtml(url)}</b>` : 'Tape ce code dans l’appli';
 
-/** QR code en SVG (modules foncés regroupés par lignes : fichier léger, bords nets à l'impression). */
-function qrSvg(text) {
-  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' });
-  const n = modules.size;
-  let d = '';
-  for (let y = 0; y < n; y += 1) {
-    for (let x = 0; x < n; ) {
-      if (!modules.data[y * n + x]) {
-        x += 1;
-        continue;
-      }
-      let run = 1;
-      while (x + run < n && modules.data[y * n + x + run]) run += 1;
-      d += `M${x} ${y}h${run}v1h-${run}z`;
-      x += run;
-    }
-  }
-  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
-}
 const qrFor = (code) => (withQr ? qrSvg(ticketLink(code, qrBase)) : '');
 
 const page = (title, design, body) =>

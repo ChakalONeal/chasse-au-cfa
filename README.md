@@ -24,6 +24,16 @@ Des papiers portant un **code** et des **points** sont cachés dans les deux éc
 À imprimer (deux écoles) : **Facile** 10→16, 20→8, 55→4 · **Intermédiaire** 15→10, 30→8, 60→6 · **Difficile** 30→14, 45→10, 85→4 · total **80**.
 Le niveau est enregistré avec chaque code (les points seuls ne suffisent pas : 30 pts existe en Intermédiaire *et* en Difficile).
 
+## ✅ Être sûr que tout marche le jour J
+
+**[`REPETITION-GENERALE.md`](REPETITION-GENERALE.md)** : la checklist J-7 / J-1 / jour J, et deux outils en double-clic :
+
+- **`VERIFIER-LA-CHASSE`** : test automatique de bout en bout avec les **vrais tickets** (codes, points et QR codes des feuilles imprimées,
+  vraie base, parcours d'un élève dans Chrome/Edge, 100 élèves qui se disputent les 80 codes, redémarrage, page relais, Cloudflare),
+  dans un dossier temporaire : les vraies données ne sont jamais touchées. Bilan ✔ / ⚠ / ✗ et rapport `verification-<date>.txt`.
+- **`REPETITION-GENERALE`** : la chasse avec les **vrais codes**, pour scanner les tickets imprimés avec de vrais téléphones,
+  dans `data-repetition/` (la vraie chasse `data/` n'est jamais touchée).
+
 ## Lancer la chasse sur son PC (gratuit, sans hébergeur)
 
 1. **Une fois** : installez [Node.js](https://nodejs.org) (version LTS), téléchargez ce projet (bouton *Code → Download ZIP* sur GitHub) et dézippez-le.
@@ -188,8 +198,9 @@ scripts/  load-test.mjs  screenshots.mjs
 ## Tests
 
 ```bash
-npm test          # règles du jeu, API, concurrence, temps réel, persistance (79 tests, ~8 s)
-npm run test:e2e  # parcours réels dans Chromium (22 tests, ~3 min)
+npm test          # règles du jeu, API, concurrence, temps réel, persistance, tickets, vérificateur (86 tests, ~10 s)
+npm run test:e2e  # parcours réels dans Chromium, dont QR codes et scanner caméra (26 tests, ~4 min)
+npm run verifier  # = VERIFIER-LA-CHASSE : la vérification du jour J avec les vrais tickets
 npm run load      # 150 joueurs + 150 flux en direct contre le vrai serveur, ~20 s
 npm run verify    # tout ce qui précède
 npm run screenshots -- ./captures   # captures d'écran (données fictives)

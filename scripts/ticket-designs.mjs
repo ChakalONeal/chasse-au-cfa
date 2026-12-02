@@ -5,6 +5,8 @@
 // Aucun design ne colore les tickets selon le niveau : sur la version « sans légende », rien ne trahit la cachette.
 // Avec un QR code (t.qr : un <svg>), chaque design lui réserve une colonne à droite (classe « has-qr »).
 
+import QRCode from 'qrcode';
+
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const MONO = `ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace`;
@@ -257,5 +259,24 @@ const cadeau = {
   },
 };
 
+/** QR code en SVG (modules foncés regroupés par lignes : fichier léger, bords nets à l'impression). */
+export function qrSvg(text) {
+  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const n = modules.size;
+  let d = '';
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; ) {
+      if (!modules.data[y * n + x]) {
+        x += 1;
+        continue;
+      }
+      let run = 1;
+      while (x + run < n && modules.data[y * n + x + run]) run += 1;
+      d += `M${x} ${y}h${run}v1h-${run}z`;
+      x += run;
+    }
+  }
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+}
 export const DESIGNS = Object.freeze([classique, sticker, tresor, ticketOr, cadeau]);
 export const designByKey = (key) => DESIGNS.find((d) => d.key === key);
