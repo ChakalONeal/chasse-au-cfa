@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Chasse au CFA</title>
+    <meta name="theme-color" content="#4b1fe0" />
+    <style>
+      /* Page relais des QR codes des tickets : elle lit l'adresse du jour dans adresse.txt et y envoie l'élève. */
+      :root {
+        --ink: #1b0b4b;
+        --paper: #fffbf2;
+        --pink: #ff3d9a;
+        --yellow: #ffd60a;
+        --cyan: #19d3ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 24px 20px;
+        background: linear-gradient(150deg, #6a3dff 0%, #c02bd8 55%, #ff3d9a 100%);
+        color: var(--ink);
+        font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+      }
+      main {
+        display: grid;
+        justify-items: center;
+        gap: 16px;
+        width: min(100%, 420px);
+        padding: 26px 22px;
+        border: 4px solid var(--ink);
+        border-radius: 30px;
+        background: var(--paper);
+        box-shadow: 8px 8px 0 var(--ink);
+      }
+      h1 {
+        margin: 0;
+        font-size: 30px;
+        line-height: 1;
+        letter-spacing: -0.03em;
+        text-transform: uppercase;
+      }
+      h1 b {
+        padding: 0 8px;
+        border: 3px solid var(--ink);
+        border-radius: 10px;
+        background: var(--yellow);
+      }
+      p {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      .code {
+        padding: 6px 14px;
+        border: 3px solid var(--ink);
+        border-radius: 14px;
+        background: #fff;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+      }
+      .dots {
+        display: flex;
+        gap: 8px;
+      }
+      .dots i {
+        width: 14px;
+        height: 14px;
+        border: 3px solid var(--ink);
+        border-radius: 50%;
+        background: var(--cyan);
+        animation: hop 0.9s ease-in-out infinite;
+      }
+      .dots i:nth-child(2) {
+        animation-delay: 0.15s;
+        background: var(--yellow);
+      }
+      .dots i:nth-child(3) {
+        animation-delay: 0.3s;
+        background: var(--pink);
+      }
+      @keyframes hop {
+        50% {
+          transform: translateY(-10px);
+        }
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 54px;
+        padding: 0 24px;
+        border: 3px solid var(--ink);
+        border-radius: 999px;
+        background: var(--yellow);
+        color: var(--ink);
+        font: inherit;
+        font-size: 19px;
+        font-weight: 800;
+        text-decoration: none;
+        box-shadow: 0 5px 0 var(--ink);
+        cursor: pointer;
+      }
+      .btn--ghost {
+        min-height: 40px;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        font-size: 16px;
+        text-decoration: underline;
+      }
+      .hint {
+        font-size: 15px;
+        font-weight: 500;
+        opacity: 0.8;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Chasse au <b>CFA</b></h1>
+      <p id="code-label" hidden>Ton ticket</p>
+      <div id="code" class="code" hidden></div>
+      <div id="wait" class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p id="msg" role="status">On t’emmène à la chasse…</p>
+      <a id="go" class="btn" hidden>Ouvrir la chasse</a>
+      <button id="retry" class="btn btn--ghost" type="button" hidden>Réessayer</button>
+      <p id="hint" class="hint" hidden></p>
+    </main>
+    <script>
+      (function () {
+        var ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        var $ = function (id) {
+          return document.getElementById(id);
+        };
+
+        // Code du ticket (« ?c=K7Q2M9XP ») : vérifié avant d'être transmis.
+        var code = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        var valid = code.length === 8 && code.split('').every(function (ch) {
+          return ALPHABET.indexOf(ch) >= 0;
+        });
+        if (!valid) code = '';
+        if (code) {
+          $('code').textContent = code.slice(0, 4) + '-' + code.slice(4);
+          $('code').hidden = false;
+          $('code-label').hidden = false;
+        }
+
+        function show(message, hint, link) {
+          $('wait').hidden = true;
+          $('msg').textContent = message;
+          $('hint').textContent = hint || '';
+          $('hint').hidden = !hint;
+          $('retry').hidden = false;
+          if (link) {
+            $('go').href = link;
+            $('go').hidden = false;
+          }
+        }
+
+        var typeIt = code ? ' Garde ce ticket : tu pourras aussi taper son code dans l’appli.' : '';
+
+        function run() {
+          $('wait').hidden = false;
+          $('retry').hidden = true;
+          $('go').hidden = true;
+          $('msg').textContent = 'On t’emmène à la chasse…';
+          // Anti-cache : l'adresse change à chaque lancement du site.
+          fetch('adresse.txt?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (res) {
+              if (!res.ok) throw new Error('http ' + res.status);
+              return res.text();
+            })
+            .then(function (text) {
+              var address = null;
+              text.split(/\r?\n/).some(function (line) {
+                line = line.trim();
+                if (/^https?:\/\/[^\s"'<>]+$/i.test(line) && line.indexOf('exemple') < 0) {
+                  address = line.replace(/\/+$/, '');
+                  return true;
+                }
+                return false;
+              });
+              if (!address) {
+                show('La chasse n’est pas encore ouverte ⏳', 'Reviens scanner ce ticket quand les organisateurs l’auront lancée.' + typeIt);
+                return;
+              }
+              var target = address + '/' + (code ? '?c=' + code : '');
+              // Adresse http (réseau local de l'école) : impossible à tester d'ici, on y va directement.
+              if (address.indexOf('https://') !== 0) return location.replace(target);
+              var timeout = new Promise(function (resolve, reject) {
+                setTimeout(function () {
+                  reject(new Error('timeout'));
+                }, 6000);
+              });
+              Promise.race([fetch(address + '/healthz', { mode: 'no-cors', cache: 'no-store' }), timeout])
+                .then(function () {
+                  location.replace(target);
+                })
+                .catch(function () {
+                  show(
+                    'Le site de la chasse ne répond pas pour le moment 😕',
+                    'Il vient peut-être de changer d’adresse : réessaie dans une minute.' + typeIt,
+                    target,
+                  );
+                });
+            })
+            .catch(function () {
+              show('Pas de connexion 📶', 'Vérifie ton réseau puis réessaie.' + typeIt);
+            });
+        }
+
+        $('retry').addEventListener('click', run);
+        run();
+      })();
+    </script>
+  </body>
+</html>

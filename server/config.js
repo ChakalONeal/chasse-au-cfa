@@ -52,6 +52,21 @@ export const LEVELS = Object.freeze([
   },
 ]);
 
+/**
+ * Page relais des QR codes imprimés sur les tickets (GitHub Pages, adresse FIXE).
+ * L'adresse du site change à chaque lancement (tunnel gratuit) : un QR imprimé ne peut donc pas la contenir.
+ * Il pointe vers cette page, qui lit l'adresse du jour dans « adresse.txt » et y renvoie l'élève (dossier docs/ de ce dépôt, publié par GitHub Pages).
+ * ⚠️ Imprimée sur les tickets : ne plus la changer une fois les tickets imprimés.
+ */
+export const RELAY = Object.freeze({
+  url: 'https://chakaloneal.github.io/chasse-au-cfa/',
+  repo: 'https://github.com/ChakalONeal/chasse-au-cfa',
+  editUrl: 'https://github.com/ChakalONeal/chasse-au-cfa/edit/main/docs/adresse.txt',
+});
+
+/** Lien contenu dans le QR code d'un ticket : la page relais + le code (« ?c=K7Q2M9XP »). */
+export const ticketLink = (code, base = RELAY.url) => `${base}${base.includes('?') ? '&' : '?'}c=${code}`;
+
 const LEVEL_BY_KEY = new Map(LEVELS.map((l) => [l.key, l]));
 const SCHOOL_BY_KEY = new Map(SCHOOLS.map((s) => [s.key, s]));
 

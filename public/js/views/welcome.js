@@ -4,9 +4,9 @@ import { logo } from '../ui.js';
 
 /**
  * Écran d'accueil : création du profil, ou « retrouver mon profil » (nouvel appareil).
- * @param {{ onAuth: (res:object, opts:{created:boolean})=>void, onShowBoard: ()=>void, notice?: string }} opts
+ * @param {{ onAuth: (res:object, opts:{created:boolean})=>void, onShowBoard: ()=>void, notice?: string, mode?: 'register'|'reconnect' }} opts
  */
-export function createWelcome({ onAuth, onShowBoard, notice = '' }) {
+export function createWelcome({ onAuth, onShowBoard, notice = '', mode: initialMode = notice ? 'reconnect' : 'register' }) {
   let mode = 'register';
   const known = session.identity ?? {};
 
@@ -172,7 +172,7 @@ export function createWelcome({ onAuth, onShowBoard, notice = '' }) {
     }
   });
 
-  setMode(notice ? 'reconnect' : 'register', { message: notice, focus: false });
+  setMode(initialMode, { message: notice, focus: false });
 
   return {
     el,

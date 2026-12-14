@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -75,7 +76,7 @@ export function createApp({ db, config, now = Date.now, publicDir = DEFAULT_PUBL
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()', // caméra : scanner le QR code des tickets
     });
     if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');
     if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
@@ -195,6 +196,14 @@ export function createApp({ db, config, now = Date.now, publicDir = DEFAULT_PUBL
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', message: 'Route inconnue.' }));
 
   /* ----- fichiers statiques ----- */
+
+  // Décodeur de QR code (jsQR, Apache-2.0) pour le scanner de tickets, servi depuis node_modules.
+  const jsqrFile = createRequire(import.meta.url).resolve('jsqr/dist/jsQR.js');
+  app.get('/vendor/jsQR.js', (req, res) => {
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.type('application/javascript').sendFile(jsqrFile);
+  });
+
 
   app.use(
     express.static(publicDir, {

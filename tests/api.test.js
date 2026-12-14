@@ -217,6 +217,7 @@ test('API : validation → points, niveau, rang ; rejouer = idempotent ; autre j
     assert.equal(stolen.status, 409);
     assert.equal(stolen.json.error, 'already_claimed');
     assert.equal(JSON.stringify(stolen.json).includes(a.name), false, "ne révèle pas qui a le papier");
+    assert.equal(typeof stolen.json.at, 'number', "dit QUAND il a été pris (écran « Trop tard ! »)");
 
     assert.equal((await s.call('POST', '/api/claim', { body: { code: paper.code } })).status, 401);
     assert.equal((await s.call('POST', '/api/claim', { token: a.token, body: { code: 'zz' } })).status, 400);

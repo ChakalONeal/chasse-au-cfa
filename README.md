@@ -6,6 +6,7 @@ Des papiers portant un **code** et des **points** sont cachés dans les deux éc
 (nom, prénom, classe), tapent le code de chaque papier trouvé, cumulent des points et suivent un
 **classement commun en direct**. Un code ne peut être utilisé **qu'une seule fois, par un seul élève**.
 
+- **QR code sur chaque ticket** : on le prend en photo (ou on le scanne avec le bouton *Scanner* de l'appli) et le ticket est validé tout seul. Déjà pris par quelqu'un d'autre ? Grand écran « Trop tard ! » (sans dire qui l'a). Voir « QR codes des tickets ».
 - Mobile d'abord, très coloré, animé : à chaque code validé, une carte se retourne et révèle le **type de cachette**, les **points** montent en rebondissant, confettis, nouvelle place au classement.
 - **Aucune progression perdue** : tout est enregistré côté serveur. Recharger, fermer la page, vider le cache ou changer de téléphone ne fait rien perdre (voir « Appareils »).
 - Prévu pour ~100 élèves en même temps (testé avec 150, voir « Tests »).
@@ -22,6 +23,16 @@ Des papiers portant un **code** et des **points** sont cachés dans les deux éc
 
 À imprimer (deux écoles) : **Facile** 10→16, 20→8, 55→4 · **Intermédiaire** 15→10, 30→8, 60→6 · **Difficile** 30→14, 45→10, 85→4 · total **80**.
 Le niveau est enregistré avec chaque code (les points seuls ne suffisent pas : 30 pts existe en Intermédiaire *et* en Difficile).
+
+## ✅ Être sûr que tout marche le jour J
+
+**[`REPETITION-GENERALE.md`](REPETITION-GENERALE.md)** : la checklist J-7 / J-1 / jour J, et deux outils en double-clic :
+
+- **`VERIFIER-LA-CHASSE`** : test automatique de bout en bout avec les **vrais tickets** (codes, points et QR codes des feuilles imprimées,
+  vraie base, parcours d'un élève dans Chrome/Edge, 100 élèves qui se disputent les 80 codes, redémarrage, page relais, Cloudflare),
+  dans un dossier temporaire : les vraies données ne sont jamais touchées. Bilan ✔ / ⚠ / ✗ et rapport `verification-<date>.txt`.
+- **`REPETITION-GENERALE`** : la chasse avec les **vrais codes**, pour scanner les tickets imprimés avec de vrais téléphones,
+  dans `data-repetition/` (la vraie chasse `data/` n'est jamais touchée).
 
 ## Lancer la chasse sur son PC (gratuit, sans hébergeur)
 
@@ -105,10 +116,16 @@ Le dossier `papiers/` contient :
 
 | Fichier | Rôle |
 | --- | --- |
-| `tickets-avec-legende.pdf` | 80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chacun : pratique pour trier et cacher. |
-| `tickets-sans-legende.pdf` | Les mêmes sans la légende : les élèves ne voient pas le niveau sur le papier. |
+| `apercu-designs.pdf` | Les **5 designs** côte à côte (codes fictifs) pour choisir. |
+| `tickets-<design>-avec-legende.pdf` | 80 tickets, 21 par A4 (4 feuilles), avec « école · niveau » sur chacun : pratique pour trier et cacher. |
+| `tickets-<design>-sans-legende.pdf` | Les mêmes sans la légende : les élèves ne voient pas le niveau sur le papier. |
 | `liste-maitre.csv` | Les 80 papiers (code, école, niveau, points) + une colonne `emplacement` à remplir. |
 | `papiers-seed.txt` | **Une ligne** à coller dans la variable `PAPERS_SEED` de l'hébergeur. |
+
+Cinq designs, **tous avec les mêmes codes** (n'en imprimez qu'un) : `classique` (noir et blanc, économe en encre), `sticker` (couleurs de l'appli),
+`tresor` (carte au trésor, parchemin et sceau de cire), `ticket-or` (billet doré avec talon),
+`cadeau` (paquet cadeau avec nœud et ruban, **une couleur par nombre de points** : 10 vert menthe, 15 bleu ciel, 20 vert pomme, 30 orange, 45 rose, 55 violet, 60 rouge, 85 or). Même format partout (63 × 38 mm, 21 par A4).
+Aucun design ne colore les tickets selon le niveau (le design `cadeau` colore selon les points, déjà imprimés sur le ticket). `--design sticker` (ou `--design sticker,tresor`) ne produit que ceux-là. **`--format a3`** : feuilles A3, tickets agrandis ×1,41 (89 × 54 mm, QR ≈ 29 mm), fichiers `…-a3.pdf`.
 
 **Pour que le site utilise exactement ces codes :**
 
@@ -121,6 +138,24 @@ Pour refaire les feuilles avec une autre adresse **sans changer les codes** : `-
 
 > ⚠️ Ces fichiers contiennent les **vrais codes** : ne les commitez pas (le dossier est ignoré par git), ne les envoyez pas à n'importe qui.
 
+## QR codes des tickets
+
+Chaque ticket porte un QR code qui contient `https://chakaloneal.github.io/chasse-au-cfa/?c=CODE`.
+
+- **Pris en photo** avec l'appareil photo du téléphone : la **page relais** (dossier [`docs/`](docs/) de ce dépôt, publié par GitHub Pages : adresse fixe) lit l'adresse
+  du jour dans son fichier `adresse.txt` et ouvre la chasse avec le code. Élève inscrit : le ticket est validé tout de suite.
+  Pas encore inscrit : il s'inscrit (le ticket est rappelé en haut du formulaire), puis le ticket est validé juste après.
+- **Scanné dans l'appli** (bouton *Scanner le QR code*) : la caméra s'ouvre dans la page, rien à configurer, fonctionne
+  quelle que soit l'adresse du jour. Il faut une adresse `https` (le tunnel ; pas le repli « réseau local » en `http`).
+- **Déjà validé par un autre** : écran « Trop tard ! » avec le tampon « DÉJÀ PRIS » et depuis quand, sans dire par qui.
+
+Pourquoi une page relais : l'adresse du site (`xxx.trycloudflare.com`) change à **chaque lancement**, un QR imprimé ne
+peut donc pas la contenir. **Mise en place une seule fois** et **mise à jour le jour J** : voir [`docs/LISEZMOI.md`](docs/LISEZMOI.md).
+Le lanceur affiche l'adresse à coller dans `docs/adresse.txt` (avec le lien direct) et vérifie toutes les 30 s que la page relais pointe au bon endroit.
+
+> ⚠️ Le compte `ChakalONeal` et le dépôt `chasse-au-cfa` sont imprimés dans les QR codes : ne pas les renommer, ni repasser le dépôt en privé, avant la fin de la chasse.
+> Tickets sans QR code : `--sans-qr`. Autre page relais : `--qr-base https://…/` (et `RELAY` dans `server/config.js`).
+
 ## Appareils et reconnexion
 
 - À l'inscription, le téléphone reçoit un **jeton d'appareil** secret, gardé **deux fois** : dans le navigateur (`localStorage`) et dans un **cookie** valable un an. Perdre l'un des deux ne déconnecte pas.
@@ -131,6 +166,7 @@ Pour refaire les feuilles avec une autre adresse **sans changer les codes** : `-
 
 ## Le jour J
 
+- Au lancement, mets à jour la **page relais des QR codes** si le lanceur le demande (« QR CODES DES TICKETS — À FAIRE MAINTENANT », 1 minute, voir [`docs/LISEZMOI.md`](docs/LISEZMOI.md)).
 - Garde l'onglet **Admin → Aperçu** ouvert : joueurs, appareils, papiers trouvés, points distribués.
 - **Validation erronée** (un élève a saisi le code d'un autre, triche…) : **Papiers → Libérer** retire les points et rend le code utilisable.
 - **Profil de test / farces** : **Joueurs → Supprimer** (ses papiers redeviennent disponibles). Les noms sont affichés tels que saisis : surveille le classement.
@@ -162,8 +198,9 @@ scripts/  load-test.mjs  screenshots.mjs
 ## Tests
 
 ```bash
-npm test          # règles du jeu, API, concurrence, temps réel, persistance (79 tests, ~8 s)
-npm run test:e2e  # parcours réels dans Chromium (22 tests, ~3 min)
+npm test          # règles du jeu, API, concurrence, temps réel, persistance, tickets, vérificateur (86 tests, ~10 s)
+npm run test:e2e  # parcours réels dans Chromium, dont QR codes et scanner caméra (26 tests, ~4 min)
+npm run verifier  # = VERIFIER-LA-CHASSE : la vérification du jour J avec les vrais tickets
 npm run load      # 150 joueurs + 150 flux en direct contre le vrai serveur, ~20 s
 npm run verify    # tout ce qui précède
 npm run screenshots -- ./captures   # captures d'écran (données fictives)

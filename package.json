@@ -17,12 +17,15 @@
     "verify": "npm test && npm run test:e2e && npm run load",
     "go": "node scripts/go.mjs",
     "go:test": "node scripts/go.mjs --test",
-    "papiers": "node scripts/generate-papers.mjs"
+    "papiers": "node scripts/generate-papers.mjs",
+    "verifier": "node scripts/verifier.mjs",
+    "repetition": "node scripts/go.mjs --repetition"
   },
   "license": "UNLICENSED",
   "dependencies": {
     "better-sqlite3": "^13.0.3",
     "express": "^5.3.0",
+    "jsqr": "^1.4.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
