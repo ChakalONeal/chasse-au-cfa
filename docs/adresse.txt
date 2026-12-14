@@ -1,1 +1,5 @@
-https://farmer-shoulder-offerings-tariff.trycloudflare.com
+# Adresse du jour de la Chasse au CFA.
+# Le lanceur (LANCER-LA-CHASSE) l'affiche au démarrage : remplacez la ligne ci-dessous par cette adresse,
+# puis cliquez sur « Commit changes ». Les QR codes des tickets y mèneront en 1 à 2 minutes.
+# Tant qu'il n'y a pas de vraie adresse, la page annonce « La chasse n'est pas encore ouverte ».
+https://exemple.trycloudflare.com
