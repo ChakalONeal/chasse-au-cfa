@@ -117,6 +117,15 @@ export function createApp({ db, config, now = Date.now, publicDir = DEFAULT_PUBL
     res.json({ ok: true, live: hub.size });
   });
 
+  // L'horloge du serveur fait foi, pas celle des téléphones. Inscription possible avant l'ouverture,
+  // mais aucune validation de ticket ne doit modifier la base avant l'heure.
+  const openingStatus = () => {
+    const serverTime = now();
+    const opensAt = config.opensAt ?? null;
+    return { open: opensAt === null || serverTime >= opensAt, opensAt, serverTime };
+  };
+  app.get('/api/status', (req, res) => res.json(openingStatus()));
+
   /* ----- API élèves ----- */
 
   app.post('/api/register', (req, res) => {
@@ -160,6 +169,14 @@ export function createApp({ db, config, now = Date.now, publicDir = DEFAULT_PUBL
   });
 
   app.post('/api/claim', auth(), (req, res) => {
+    const status = openingStatus();
+    if (!status.open) {
+      return res.status(423).json({
+        error: 'not_open',
+        message: 'La chasse n’est pas encore ouverte. Garde ton ticket et réessaie à 8h30.',
+        opensAt: status.opensAt,
+      });
+    }
     const playerId = req.auth.playerId;
     if (!claimFlood.hit(playerId).ok) return tooMany(res, 30_000, 'Doucement ! Réessaie dans quelques secondes.');
     const gate = claimGate.check(playerId);

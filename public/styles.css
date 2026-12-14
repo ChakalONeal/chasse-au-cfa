@@ -2068,3 +2068,7 @@ body[data-tab='me'] .view-me {
     gap: 8px;
   }
 }
+
+/* Avis d'ouverture : le serveur reste seul juge de l'heure. */
+.opening-notice { position: relative; z-index: 1; margin: 12px auto; max-width: 720px; width: calc(100% - 24px); padding: 12px 16px; border: 2px solid #1b0b4b; border-radius: 14px; color: #1b0b4b; background: #ffd60a; font-weight: 700; text-align: center; }
+.opening-notice[hidden] { display: none; }

@@ -179,7 +179,7 @@ const ADMIN = randomBytes(18).toString('base64url');
 async function startServer(dataDir) {
   const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DATA_DIR: dataDir, ADMIN_TOKEN: ADMIN, PAPERS_SEED: seedText, LIVE_MODE: 'poll', TRUST_PROXY: 'false', NODE_ENV: 'production' },
+    env: { ...process.env, PORT: '0', HOST: '127.0.0.1', DATA_DIR: dataDir, ADMIN_TOKEN: ADMIN, PAPERS_SEED: seedText, GAME_OPENS_AT: '', LIVE_MODE: 'poll', TRUST_PROXY: 'false', NODE_ENV: 'production' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   servers.add(proc);
