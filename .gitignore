@@ -22,3 +22,15 @@ tools/
 !.env.example
 *.log
 .DS_Store
+
+# Copies de travail, exports et sauvegardes confidentiels (même après renommage de data/).
+data-*/
+admin-token.txt
+sauvegardes/
+chasse-au-cfa-*.csv
+resultats-*.csv
+*.db-journal
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

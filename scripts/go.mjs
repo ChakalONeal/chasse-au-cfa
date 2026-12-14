@@ -22,6 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import { RELAY, JOUR_J_OPENS_AT, parseOpening } from '../server/config.js';
+import { assertPrivateLocation, assertNoPublishedSecrets } from '../server/confidentiality.js';
 import { fingerprint, parseSeed, PapersError } from '../server/papers.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -76,6 +77,12 @@ if (REHEARSAL) {
   // Données à part : les points de la répétition ne se mélangent jamais à la vraie chasse (data/).
   say(`  ${C.y}Répétition : données dans ${DATA_DIR} (pour repartir de zéro : supprimez ce dossier). La vraie chasse (data/) n'est pas touchée.${C.x}\n`);
 }
+try {
+  assertPrivateLocation(ROOT, DATA_DIR);
+} catch (err) {
+  warn(err.message);
+  process.exit(1);
+}
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // Les codes imprimés
@@ -91,16 +98,20 @@ if (!TEST) {
   (pour un simple essai sans les vrais tickets : lancez TESTER-LA-CHASSE)`);
     process.exit(1);
   }
-  seedText = fs.readFileSync(seedFile, 'utf8').trim();
   try {
-    expectedFp = fingerprint(parseSeed(seedText));
+    assertPrivateLocation(ROOT, seedFile);
+    seedText = fs.readFileSync(seedFile, 'utf8').trim();
+    const papers = parseSeed(seedText);
+    assertNoPublishedSecrets(ROOT, papers);
+    expectedFp = fingerprint(papers);
     if (expectedFp !== 'C564-B1C2') throw new PapersError('Empreinte différente du lot imprimé pour le 15 décembre (C564-B1C2). Ne régénérez pas les codes.');
   } catch (err) {
     if (err instanceof PapersError) {
       say(`${C.r}✗ papiers-seed.txt est invalide : ${err.message}${C.x}`);
       process.exit(1);
     }
-    throw err;
+    warn('Impossible de charger les tickets : ' + err.message);
+    process.exit(1);
   }
   ok(`Codes des tickets chargés (empreinte ${C.b}${expectedFp}${C.x}) — ${path.basename(seedFile)}`);
 }

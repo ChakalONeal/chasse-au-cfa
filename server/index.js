@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { assertPrivateLocation, assertNoPublishedSecrets } from './confidentiality.js';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
@@ -24,9 +26,23 @@ if (config.papersSeed) {
   }
 }
 
+const root = path.join(import.meta.dirname, '..');
+try {
+  assertPrivateLocation(root, config.dataDir);
+  assertNoPublishedSecrets(root, imposed ?? []);
+} catch (err) {
+  fail('Confidentialité : ' + err.message);
+}
 const db = openDb(config.dbFile);
 const seeded = seedCodes(db, { papers: imposed });
-const stored = fingerprint(readPapers(db));
+const storedPapers = readPapers(db);
+const stored = fingerprint(storedPapers);
+try {
+  assertNoPublishedSecrets(root, storedPapers);
+} catch (err) {
+  db.close();
+  fail('Confidentialité : ' + err.message);
+}
 
 if (imposed && fingerprint(imposed) !== stored) {
   fail(
