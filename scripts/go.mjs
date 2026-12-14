@@ -13,14 +13,15 @@
 // Le tunnel est le « Quick Tunnel » gratuit de Cloudflare (sans compte). Ses limites, d'après Cloudflare :
 // pas de SSE (l'appli passe donc en mode « mise à jour toutes les 4 s »), 200 requêtes simultanées au plus,
 // aucune garantie de disponibilité, et une NOUVELLE adresse à chaque relance du tunnel.
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import QRCode from 'qrcode';
-import { RELAY } from '../server/config.js';
+import { RELAY, JOUR_J_OPENS_AT, parseOpening } from '../server/config.js';
 import { fingerprint, parseSeed, PapersError } from '../server/papers.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -33,6 +34,9 @@ const opt = (n) => {
 
 const TEST = flag('test');
 const REHEARSAL = !TEST && flag('repetition');
+const GAME_OPENS_AT = TEST || REHEARSAL ? '' : (process.env.GAME_OPENS_AT?.trim() || JOUR_J_OPENS_AT);
+const scheduledOpening = parseOpening(GAME_OPENS_AT);
+const exec = promisify(execFile);
 const USE_TUNNEL = !flag('sans-tunnel');
 const OPEN = !flag('no-open');
 const DATA_DIR = path.resolve(opt('data') ?? path.join(ROOT, TEST ? 'data-test' : REHEARSAL ? 'data-repetition' : 'data'));
@@ -90,6 +94,7 @@ if (!TEST) {
   seedText = fs.readFileSync(seedFile, 'utf8').trim();
   try {
     expectedFp = fingerprint(parseSeed(seedText));
+    if (expectedFp !== 'C564-B1C2') throw new PapersError('Empreinte différente du lot imprimé pour le 15 décembre (C564-B1C2). Ne régénérez pas les codes.');
   } catch (err) {
     if (err instanceof PapersError) {
       say(`${C.r}✗ papiers-seed.txt est invalide : ${err.message}${C.x}`);
@@ -132,6 +137,7 @@ function startServer() {
     HOST: lanMode ? '0.0.0.0' : '127.0.0.1',
     LIVE_MODE: lanMode ? 'stream' : 'poll',
     NODE_ENV: 'production',
+    GAME_OPENS_AT,
   };
   delete env.PAPERS_SEED;
   if (seedText) env.PAPERS_SEED = seedText;
@@ -218,6 +224,13 @@ if (!(await waitHealthy(local, 20_000))) await die(`Le serveur ne répond pas. D
 const overview = await admin('/overview');
 if (expectedFp && overview.fingerprint !== expectedFp) {
   await die(`Empreinte du serveur ${overview.fingerprint} ≠ empreinte des tickets ${expectedFp}. Les tickets ne fonctionneraient pas.`);
+}
+if (scheduledOpening !== null) {
+  const status = await fetch(local + '/api/status', { signal: AbortSignal.timeout(5000) }).then(r => r.json());
+  if (status.opensAt !== scheduledOpening) await die('Horaire du serveur incorrect : arrêt de sécurité.');
+  ok('Ouverture automatique : ' + new Date(scheduledOpening).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) + ' (heure de Paris).');
+  if (status.open) warn('L’heure d’ouverture est déjà passée : les validations sont autorisées.');
+  else say('Les inscriptions sont ouvertes ; les tickets seront bloqués côté serveur jusqu’à cette heure.');
 }
 ok(`Serveur prêt — 80 papiers, empreinte ${C.b}${overview.fingerprint}${C.x}${expectedFp ? ' = tickets imprimés ✔' : ''} — ${overview.totals.players} joueur(s), ${overview.totals.found} papier(s) trouvé(s)`);
 
@@ -431,7 +444,7 @@ async function announce(url, { changed = false } = {}) {
   const adminLocal = `${local}/admin/#token=${adminToken}`;
   say(`
 ${C.g}${C.b}════════════════════════════════════════════════════════════════════
-  ${changed ? '⚠  NOUVELLE ADRESSE — la chasse continue ici' : '✅  LA CHASSE EST EN LIGNE — READY TO PLAY'}
+  ${changed ? '⚠  NOUVELLE ADRESSE — la chasse continue ici' : scheduledOpening !== null && Date.now() < scheduledOpening ? '✅  SITE EN LIGNE — OUVERTURE AUTOMATIQUE À 8H30' : '✅  LA CHASSE EST EN LIGNE — READY TO PLAY'}
 ════════════════════════════════════════════════════════════════════${C.x}
 ${qr}
   ${C.b}Adresse pour les élèves :${C.x}  ${C.c}${C.b}${url}${C.x}
@@ -446,6 +459,9 @@ ${changed ? `\n  ${C.y}${C.b}Les élèves doivent rouvrir le NOUVEAU lien et ret
 `);
   if (changed) openInBrowser(poster);
   if (!TEST) watchRelay(url);
+  if (!TEST && !REHEARSAL && !flag('no-publish-relay') && /^https:\/\//.test(url)) {
+    void publishRelay(url);
+  }
 }
 
 /* ---------- 6 bis. QR codes des tickets : la page relais doit pointer ICI ---------- */
@@ -456,6 +472,28 @@ async function relayAddress() {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const line = (await res.text()).split(/\r?\n/).map((l) => l.trim()).find((l) => /^https?:\/\/\S+$/i.test(l) && !l.includes('exemple'));
   return line ? line.replace(/\/+$/, '') : null;
+}
+
+// GitHub CLI est facultatif. Utilise sa session locale existante (aucun secret dans le dépôt
+// ni dans les paramètres de la commande). En cas d'échec, la procédure manuelle reste disponible.
+async function publishRelay(url) {
+  try {
+    const endpoint = 'repos/ChakalONeal/chasse-au-cfa/contents/docs/adresse.txt';
+    const opts = { cwd: ROOT, timeout: 15_000, windowsHide: true, maxBuffer: 1024 * 1024 };
+    const { stdout } = await exec('gh', ['api', endpoint + '?ref=main'], opts);
+    const file = JSON.parse(stdout);
+    if (!file.sha || !file.content) throw new Error('adresse.txt introuvable');
+    const before = Buffer.from(file.content, 'base64').toString('utf8');
+    const existing = before.split(/\r?\n/).map(s => s.trim()).find(s => /^https?:\/\/\S+$/.test(s));
+    if (existing === url) return;
+    if (stopping || publicUrl !== url) return;
+    await exec('gh', ['api', '--method', 'PUT', endpoint,
+      '-f', 'branch=main', '-f', 'message=Adresse publique du jour',
+      '-f', 'sha=' + file.sha, '-f', 'content=' + Buffer.from(url + '\n').toString('base64')], opts);
+    if (publicUrl === url) ok('Adresse du relais envoyée sur GitHub ; attente de sa publication par Pages.');
+  } catch {
+    warn('Publication automatique du relais indisponible (GitHub CLI ou permissions). Mettez à jour adresse.txt manuellement si nécessaire.');
+  }
 }
 
 let relayTimer = null;

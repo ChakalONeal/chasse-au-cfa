@@ -119,6 +119,18 @@ function parseTrustProxy(value) {
   return value;
 }
 
+/** Date de lancement du jour J, avec décalage explicite (Paris en décembre = UTC+1). */
+export const JOUR_J_OPENS_AT = '2026-12-15T08:30:00+01:00';
+
+export function parseOpening(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/.test(raw) || !Number.isFinite(Date.parse(raw))) {
+    throw new Error('GAME_OPENS_AT invalide : date ISO 8601 avec fuseau explicite requise.');
+  }
+  return Date.parse(raw);
+}
+
 /** Configuration d'exécution, lue depuis les variables d'environnement. */
 export function loadConfig(env = process.env) {
   const port = Number(env.PORT ?? 3000);
@@ -128,6 +140,7 @@ export function loadConfig(env = process.env) {
   const dataDir = path.resolve(env.DATA_DIR ?? './data');
   return {
     port,
+    opensAt: parseOpening(env.GAME_OPENS_AT),
     dataDir,
     dbFile: path.join(dataDir, 'chasse.db'),
     host: env.HOST?.trim() || '0.0.0.0', // 127.0.0.1 = joignable seulement depuis ce PC (derrière un tunnel)

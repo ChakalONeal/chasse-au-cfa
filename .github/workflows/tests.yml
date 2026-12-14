@@ -4,7 +4,9 @@ name: Tests
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/adresse.txt']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,3 +26,5 @@ jobs:
         run: npx playwright-core install --with-deps chromium
       - run: npm test
       - run: npm run test:e2e
+      - name: Répétition de charge (150 élèves, données fictives)
+        run: npm run load

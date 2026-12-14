@@ -18,6 +18,27 @@ import { createWelcome } from './views/welcome.js';
  */
 
 const root = $('#app');
+const openingNotice = document.createElement('p');
+openingNotice.className = 'opening-notice';
+openingNotice.setAttribute('role', 'status');
+openingNotice.hidden = true;
+root.before(openingNotice);
+let openingTimer;
+async function refreshOpening() {
+  clearTimeout(openingTimer);
+  try {
+    const status = await api('/api/status', { retries: 0 });
+    if (typeof status.open !== 'boolean') throw new Error('status');
+    openingNotice.hidden = status.open;
+    if (status.open) return;
+    const time = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(status.opensAt);
+    openingNotice.textContent = '⏳ Ouverture à ' + time + ' (heure de Paris). Tu peux déjà t’inscrire ; garde tes tickets.';
+    openingTimer = setTimeout(refreshOpening, Math.max(250, Math.min(10_000, status.opensAt - status.serverTime)));
+  } catch {
+    openingTimer = setTimeout(refreshOpening, 10_000);
+  }
+}
+void refreshOpening();
 const state = {
   me: null, // { player, claims }
   snapshot: null, // dernier classement reçu
@@ -400,12 +421,14 @@ async function claim(code) {
     result = await api('/api/claim', { method: 'POST', body: { code }, retries: 2 });
   } catch (err) {
     if (err.code !== 'already_claimed') throw err;
+    if (pending.get() === code) pending.set(null);
     // Pris par quelqu'un d'autre : grand écran « Trop tard ! » plutôt qu'une petite ligne rouge.
     await showOops({ kind: 'taken', code, at: err.data?.at ?? null });
     return;
   }
   // Si une tentative précédente a réussi sans que la réponse nous parvienne, c'est le retry qui répond « déjà à toi » :
   // l'élève n'a jamais vu l'animation, donc on la lui montre.
+  if (pending.get() === code) pending.set(null);
   const neverSeen = result.alreadyMine && result._attempts > 1;
   if (result.alreadyMine && !neverSeen) {
     toast({ emoji: '✔️', text: 'Ce papier est déjà à toi ! Aucun point en double.', tone: 'good' });
@@ -427,7 +450,16 @@ async function claimTicket(code) {
     await claim(code);
   } catch (err) {
     if (err.code === 'unknown_code') await showOops({ kind: 'unknown', code });
-    else toast({ emoji: '⚠️', text: err.message, tone: 'bad', ms: 5000 });
+    else {
+      if (err.code === 'not_open' || err.network) {
+        // Un QR lu avant l'heure ou pendant une panne ne disparaît pas : l'élève peut réessayer manuellement.
+        pending.set(code);
+        const input = document.getElementById('code');
+        if (input) input.value = prettyCode(code);
+        if (err.code === 'not_open') void refreshOpening();
+      }
+      toast({ emoji: '⚠️', text: err.message, tone: 'bad', ms: 5000 });
+    }
   }
 }
 
